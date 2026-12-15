@@ -6,8 +6,10 @@ is de visie net vastgesteld? Het doel is een regioadviseur te laten zien waar he
 loont om vroeg aan tafel te komen.
 
 De pagina toont een kaart en een tabel van alle Nederlandse gemeenten met minstens
-één rijksbeschermd gezicht. Je zoekt op gemeente of gezicht, filtert op provincie en
-status en zoomt in tot op de begrenzing van een gezicht. Per gemeente zie je de
+één rijksbeschermd gezicht, op de achtergrondkaart of de luchtfoto van PDOK. Je zoekt
+op gemeente of gezicht en filtert op provincie en status. Kies je een gemeente, dan
+zoomt de kaart erop in, staan de gezichten als paars vlak met naam op de kaart en
+verschijnt het detail naast de kaart. Per gemeente zie je de
 gezichten, de bekendmakingen over de omgevingsvisie, de visie en ontwerpen in het
 DSO, de oudere structuurvisies en de gebieden uit de visie die bij een gezicht liggen.
 
@@ -41,8 +43,10 @@ vastgesteld en 1 zonder gevonden visie (Doesburg).
 | `public/` | De site. Alleen deze map gaat online. |
 | `public/index.html` | De pagina met kaart en tabel. |
 | `public/data/gemeente/GMxxxx.json` | Detail per gemeente. De pagina laadt dit bij het aanklikken. |
+| `public/data/kaart/` | Kaartlagen voor de pagina: gemeentegrenzen en gezichten, vereenvoudigd (WGS84). |
+| `public/vendor/leaflet/` | Leaflet 1.9.4, de kaartbibliotheek. Meegeleverd, dus geen afhankelijkheid van een CDN. |
 | `public/data/gemeenten.csv` | Eén regel per gemeente: gezichten, status, laatste stap. |
-| `public/data/gezichten.geojson` | De gezichten met begrenzing (WGS84), nummer, naam, oppervlak en gemeente. |
+| `public/data/gezichten.geojson` | De gezichten met volledige begrenzing (WGS84), nummer, naam, oppervlak en gemeente. Om te downloaden. |
 | `public/data/bekendmakingen.csv` | Alle gevonden bekendmakingen met soort, datum en link. |
 | `public/data/omgevingsvisies_dso.csv` | Geldende omgevingsvisies en ontwerpen uit het DSO, met inzagetermijn. |
 | `public/data/structuurvisies_ruimtelijke_plannen.csv` | Structuurvisies uit Ruimtelijke Plannen met status en datum. |
@@ -119,7 +123,7 @@ gewoon. Zet de sleutels nooit in een bestand in deze map.
 
 ## Lokaal bekijken
 
-De pagina laadt het detail per gemeente uit `public/data/gemeente/`. Dat werkt niet
+De pagina laadt de kaartlagen en het detail per gemeente uit `public/data/`. Dat werkt niet
 als je `index.html` als los bestand opent. Start een webserver:
 
 ```
@@ -146,6 +150,9 @@ achter een toegangscontrole moet.
   Endpoint: `https://api.linkeddata.cultureelerfgoed.nl/datasets/rce/cho/sparql`.
   Alleen namen met formeel standpunt.
 - **Gemeentegrenzen:** Bestuurlijke Gebieden van het Kadaster via de WFS van PDOK.
+- **Achtergrond:** BRT Achtergrondkaart (grijs en kleur) en de landelijke luchtfoto
+  (`Actueel_orthoHR`), als tegels van `service.pdok.nl`. De pagina haalt die bij het
+  bekijken rechtstreeks bij PDOK op; er is geen sleutel voor nodig.
 - **Bekendmakingen:** de SRU-dienst van officielebekendmakingen.nl
   (`https://repository.overheid.nl/sru`), Gemeenteblad en Staatscourant, met
   "omgevingsvisie" in de titel en de gemeente als uitgever.

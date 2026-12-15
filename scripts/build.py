@@ -29,6 +29,7 @@ from pathlib import Path
 
 from pyproj import Transformer
 from shapely import wkt as shapely_wkt
+from shapely import set_precision as shapely_set_precision
 from shapely.geometry import box, mapping, shape
 from shapely.ops import transform, unary_union
 
@@ -585,32 +586,24 @@ def main():
           "| Ruimtelijke Plannen:", "opgehaald" if rp else "overgeslagen, geen RP_API_KEY")
     signalen = lees_signalen()
 
-    # Kaartcoordinaten: RD (meters) omgerekend naar een SVG-vlak van 620 breed.
+    # Kaartlagen: vereenvoudigen in RD (meters), wegschrijven in WGS84 voor de webkaart.
     naar_rd = Transformer.from_crs(4326, 28992, always_xy=True).transform
+    naar_wgs = Transformer.from_crs(28992, 4326, always_xy=True).transform
     vormen = [(f["properties"], transform(naar_rd, shape(f["geometry"]))) for f in gemeenten]
-    minx = min(s.bounds[0] for _, s in vormen)
-    maxx = max(s.bounds[2] for _, s in vormen)
-    miny = min(s.bounds[1] for _, s in vormen)
-    maxy = max(s.bounds[3] for _, s in vormen)
-    schaal = (maxx - minx) / 620
 
-    def xy(x, y):
-        return round((x - minx) / schaal, 2), round((maxy - y) / schaal, 2)
+    def kaartvorm(rd, tolerantie):
+        """GeoJSON-geometrie in WGS84, vereenvoudigd en afgerond op 5 decimalen (ongeveer 1 m)."""
+        v = rd.simplify(tolerantie)
+        if v.is_empty or not v.is_valid:
+            v = rd.buffer(0).simplify(tolerantie)
+        return mapping(shapely_set_precision(transform(naar_wgs, v), 0.00001))
 
-    def pad(s, tolerantie):
-        s = s.simplify(tolerantie)
-        d = ""
-        for p in ([s] if s.geom_type == "Polygon" else [x for x in getattr(s, "geoms", []) if x.geom_type == "Polygon"]):
-            for ring in [p.exterior, *p.interiors]:
-                d += "M" + "L".join("%.2f,%.2f" % xy(x, y) for x, y in ring.coords[:-1]) + "Z"
-        return d
-
-    features, contouren = [], []
+    features, kaart_gezichten = [], []
     for g in gekozen:
         g["rd"] = rd = transform(naar_rd, g["vorm"])
         g["ha"] = round(rd.area / 1e4, 1)
-        g["punt"] = xy(*rd.representative_point().coords[0])
-        contouren.append(pad(rd, 25))
+        kaart_gezichten.append({"type": "Feature", "geometry": kaartvorm(rd, 3), "properties": {
+            "nr": g["nr"], "naam": g["naam"], "gemeenten": g["gemeenten"]}})
         features.append({"type": "Feature", "geometry": mapping(g["vorm"]), "properties": {
             "gezichtsnummer": g["nr"], "naam": g["naam"], "status": g["status"], "hectare": g["ha"],
             "gemeenten": g["gemeenten"], "uri": g["g"], "kennisbank": g.get("url")}})
@@ -620,7 +613,7 @@ def main():
     if haal_locaties:
         print("   locaties bij", len(docs), "visies en ontwerpen")
 
-    kaart, rijen_gem, rijen_pub, rijen_dso, rijen_rp, rijen_geb, rijen_ann, rijen_sig = [], [], [], [], [], [], [], []
+    kaart, kaart_gemeenten, rijen_gem, rijen_pub, rijen_dso, rijen_rp, rijen_geb, rijen_ann, rijen_sig = [], [], [], [], [], [], [], [], []
     detailmap = DATA / "gemeente"
     detailmap.mkdir(parents=True, exist_ok=True)
     for oud in detailmap.glob("*.json"):
@@ -628,11 +621,12 @@ def main():
 
     for eig, vorm in vormen:
         naam = eig["naam"]
-        rec = {"naam": naam, "prov": eig["ligtInProvincieNaam"], "code": eig["identificatie"],
-               "d": pad(vorm, 200), "c": list(xy(*vorm.representative_point().coords[0]))}
-        kaart.append(rec)
+        kaart_gemeenten.append({"type": "Feature", "geometry": kaartvorm(vorm, 40),
+                                "properties": {"naam": naam, "code": eig["identificatie"]}})
         if naam not in pubs:
             continue
+        rec = {"naam": naam, "prov": eig["ligtInProvincieNaam"], "code": eig["identificatie"]}
+        kaart.append(rec)
         lijst = ontdubbel(pubs[naam])
         eigen_dso = dso.get(naam) if dso else None
         eigen_rp = rp.get(naam, []) if rp else None
@@ -704,7 +698,7 @@ def main():
             json.dumps(detail, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
         rec.update(status=status, last=laatste, later=later, o=ontwikkel, sig=len(eigen_sig),
-                   gez=[{"n": g["naam"], "x": g["punt"][0], "y": g["punt"][1]} for g in eigen])
+                   gez=[g["naam"] for g in eigen])
         rijen_gem.append({"gemeente": naam, "provincie": rec["prov"], "gemeentecode": rec["code"],
                           "aantal_gezichten": len(eigen), "gezichten": "; ".join(g["naam"] for g in eigen),
                           "status": status, "laatste_stap": laatste["s"] if laatste else "",
@@ -726,11 +720,12 @@ def main():
                            ("visies_dso_annotaties.csv", rijen_ann), ("visiegebieden_bij_gezichten.csv", rijen_geb),
                            ("handmatige_signalen.csv", rijen_sig)):
         schrijf_csv(bestand, rijen)
-    oud = DATA / "kaart.json"
-    if oud.exists():
-        oud.unlink()
-    pagina = {"peildatum": PEILDATUM.isoformat(), "h": round((maxy - miny) / schaal, 1), "recent": recent_vanaf, "g": kaart, "z": contouren,
-              "landelijk": LANDELIJK}
+    (DATA / "kaart").mkdir(exist_ok=True)
+    for bestand, lijst in (("gemeenten.geojson", kaart_gemeenten), ("gezichten.geojson", kaart_gezichten)):
+        (DATA / "kaart" / bestand).write_text(json.dumps(
+            {"type": "FeatureCollection", "features": lijst}, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8")
+    pagina = {"peildatum": PEILDATUM.isoformat(), "recent": recent_vanaf, "g": kaart, "landelijk": LANDELIJK}
     gebied = "Nederland" if not PROVINCIES else " en ".join(PROVINCIES)
     html = (Path(__file__).parent / "template.html").read_text(encoding="utf-8")
     html = (html.replace("/*DATA*/", json.dumps(pagina, ensure_ascii=False, separators=(",", ":")))
