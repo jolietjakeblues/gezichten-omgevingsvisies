@@ -1,36 +1,36 @@
-﻿gemeente;provincie;gemeentecode;aantal_gezichten;gezichten;status;laatste_stap;datum_laatste_stap;datum_laatste_vaststelling;latere_bekendmaking_onduidelijk
-Maasdriel;Gelderland;GM0263;1;Heerewaarden;eerder;vastgesteld;2022-12-02;2022-12-02;nee
-Zwolle;Overijssel;GM0193;1;Zwolle;procedure;ontwerp;2025-10-15;2021-12-01;ja
-Bronckhorst;Gelderland;GM1876;3;"Bronkhorst; Hummelo; Laag Keppel";eerder;vastgesteld;2022-03-09;2022-03-09;nee
-Zutphen;Gelderland;GM0301;2;"Zutphen; Zutphen - Coehoornsingel-Deventerweg";recent;vastgesteld;2026-02-20;2026-02-20;nee
-Rheden;Gelderland;GM0275;3;"Dieren; Laag-Soeren; Villapark Overbeek";recent;vastgesteld;2026-02-20;2026-02-20;nee
-Dinkelland;Overijssel;GM1774;2;"Het Stift Weerselo; Ootmarsum";recent;vastgesteld;2025-04-03;2025-04-03;nee
-Wijchen;Gelderland;GM0296;1;Batenburg;recent;vastgesteld;2026-02-05;2026-02-05;nee
-Hardenberg;Overijssel;GM0160;4;"Gramsbergen; Ommerschans-Balkbrug; Oud Avereest-Den Huizen; Rheeze";eerder;vastgesteld;2021-07-14;2021-07-14;nee
-Epe;Gelderland;GM0232;1;Gortel;eerder;vastgesteld;2022-03-07;2022-03-07;nee
-Culemborg;Gelderland;GM0216;1;Culemborg;recent;vastgesteld;2024-12-30;2024-12-30;nee
-Ommen;Overijssel;GM0175;3;"Beerze; Ommerschans-Balkbrug; Vilsteren";eerder;vastgesteld;2021-12-29;2021-12-29;nee
-Buren;Gelderland;GM0214;3;"Beusichem; Buren; Zoelen";eerder;vastgesteld;2022-07-20;2022-07-20;nee
-Borne;Overijssel;GM0147;1;Borne;recent;vastgesteld;2026-02-06;2026-02-06;nee
-Zwartewaterland;Overijssel;GM1896;1;Hasselt;recent;vastgesteld;2026-10-07;2026-10-07;nee
-Doesburg;Gelderland;GM0221;1;Doesburg;geen;;;;nee
-Nijmegen;Gelderland;GM0268;2;"Nijmegen; Nijmegen - De 19de-eeuwse Stadsuitleg";procedure;voorbereiding;2026-02-18;2025-09-17;nee
-Arnhem;Gelderland;GM0202;7;"Arnhem - Geitenkamp; Arnhem - Mussenberg; Arnhem - Patrimoniumbuurt-Vogelwijk; Arnhem - Sonsbeekkwartier-Noord; Arnhem - Sonsbeekpark e.o.; Arnhem - Spijkerkwartier-Boulevardkwartier; Arnhem - Van Verschuerwijk";recent;vastgesteld;2026-11-09;2026-11-09;nee
-Hof van Twente;Overijssel;GM1735;2;"Den Haller; Stokkum";procedure;ontwerp;2026-02-13;;nee
-Kampen;Overijssel;GM0166;1;Kampen;recent;vastgesteld;2025-12-22;2025-12-22;nee
-Lochem;Gelderland;GM0262;1;Berkeloord;eerder;vastgesteld;2024-10-11;2024-10-11;nee
-Berg en Dal;Gelderland;GM1945;1;Ubbergen;recent;vastgesteld;2025-07-07;2025-07-07;nee
-Elburg;Gelderland;GM0230;1;Elburg;recent;vastgesteld;2026-01-09;2026-01-09;nee
-Deventer;Overijssel;GM0150;1;Deventer;procedure;ontwerp;2026-01-19;2020-01-08;nee
-Hattem;Gelderland;GM0244;1;Hattem;eerder;vastgesteld;2022-03-23;2022-03-23;nee
-Zaltbommel;Gelderland;GM0297;2;"Nederhemert - Zuid; Zaltbommel";eerder;vastgesteld;2022-12-01;2022-12-01;nee
-Ermelo;Gelderland;GM0233;2;"Landgoed Groevenbeek; Staverden";eerder;vastgesteld;2022-02-16;2022-02-16;nee
-Berkelland;Gelderland;GM1859;2;"Gelselaar; Mallemse Molen";eerder;vastgesteld;2024-06-12;2024-06-12;nee
-Harderwijk;Gelderland;GM0243;1;Harderwijk;recent;vastgesteld;2024-12-31;2024-12-31;nee
-Aalten;Gelderland;GM0197;2;"Aalten; Bredevoort";procedure;ontwerp;2026-10-07;;nee
-West Betuwe;Gelderland;GM1960;3;"Acquoy; Beesd; Neerijnen / Waardenburg";eerder;vastgesteld;2022-05-24;2022-05-24;nee
-Apeldoorn;Gelderland;GM0200;3;"De Parken; Hoog Soeren; Radio Kootwijk";recent;vastgesteld;2025-12-22;2025-12-22;nee
-Staphorst;Overijssel;GM0180;1;Staphorst;recent;vastgesteld;2026-03-24;2026-03-24;nee
-Nunspeet;Gelderland;GM0302;1;Staverden;eerder;vastgesteld;2018-12-11;2018-12-11;nee
-Steenwijkerland;Overijssel;GM1708;3;"Blokzijl; Giethoorn; Vollenhove";recent;vastgesteld;2026-04-02;2026-04-02;nee
-Hengelo (O);Overijssel;GM0164;1;Hengelo - Tuindorp 't Lansink;recent;vastgesteld;2025-06-06;2025-06-06;nee
+﻿gemeente;provincie;gemeentecode;aantal_gezichten;gezichten;status;laatste_stap;datum_laatste_stap;bron_laatste_stap;datum_vaststelling;visie_in_dso;ontwerpen_in_dso;structuurvisies_ruimtelijke_plannen;latere_bekendmaking_onduidelijk
+Maasdriel;Gelderland;GM0263;1;Heerewaarden;eerder;vastgesteld;2022-12-02;bekendmaking;2022-12-02;nee;0;4;nee
+Zwolle;Overijssel;GM0193;1;Zwolle;procedure;ontwerp;2025-10-17;DSO;2021-12-01;nee;1;1;nee
+Bronckhorst;Gelderland;GM1876;3;"Bronkhorst; Hummelo; Laag Keppel";eerder;vastgesteld;2022-03-09;bekendmaking;2022-03-09;nee;0;4;nee
+Zutphen;Gelderland;GM0301;2;"Zutphen; Zutphen - Coehoornsingel-Deventerweg";recent;vastgesteld;2026-02-20;DSO;2026-02-20;ja;1;5;nee
+Rheden;Gelderland;GM0275;3;"Dieren; Laag-Soeren; Villapark Overbeek";recent;vastgesteld;2026-02-23;DSO;2026-02-23;ja;1;1;nee
+Dinkelland;Overijssel;GM1774;2;"Het Stift Weerselo; Ootmarsum";recent;vastgesteld;2025-01-20;DSO;2025-01-20;ja;0;0;nee
+Wijchen;Gelderland;GM0296;1;Batenburg;recent;vastgesteld;2025-05-22;Ruimtelijke Plannen;2025-05-22;ja;0;4;nee
+Hardenberg;Overijssel;GM0160;4;"Gramsbergen; Ommerschans-Balkbrug; Oud Avereest-Den Huizen; Rheeze";eerder;vastgesteld;2021-07-14;bekendmaking;2021-07-14;nee;0;5;nee
+Epe;Gelderland;GM0232;1;Gortel;eerder;vastgesteld;2022-03-07;bekendmaking;2022-03-07;nee;0;1;nee
+Culemborg;Gelderland;GM0216;1;Culemborg;recent;vastgesteld;2024-12-31;DSO;2024-12-31;ja;0;3;nee
+Ommen;Overijssel;GM0175;3;"Beerze; Ommerschans-Balkbrug; Vilsteren";eerder;vastgesteld;2021-12-29;bekendmaking;2021-12-29;nee;0;2;nee
+Buren;Gelderland;GM0214;3;"Beusichem; Buren; Zoelen";eerder;vastgesteld;2022-07-20;bekendmaking;2022-07-20;nee;0;3;nee
+Borne;Overijssel;GM0147;1;Borne;recent;vastgesteld;2026-02-07;DSO;2026-02-07;ja;1;0;nee
+Zwartewaterland;Overijssel;GM1896;1;Hasselt;recent;vastgesteld;2026-10-08;DSO;2026-10-08;ja;1;2;nee
+Doesburg;Gelderland;GM0221;1;Doesburg;geen;;;;;nee;0;1;nee
+Nijmegen;Gelderland;GM0268;2;"Nijmegen; Nijmegen - De 19de-eeuwse Stadsuitleg";procedure;voorbereiding;2026-02-18;bekendmaking;2025-10-15;ja;1;0;nee
+Arnhem;Gelderland;GM0202;7;"Arnhem - Geitenkamp; Arnhem - Mussenberg; Arnhem - Patrimoniumbuurt-Vogelwijk; Arnhem - Sonsbeekkwartier-Noord; Arnhem - Sonsbeekpark e.o.; Arnhem - Spijkerkwartier-Boulevardkwartier; Arnhem - Van Verschuerwijk";eerder;vastgesteld;2023-12-07;DSO;2023-12-07;ja;0;2;nee
+Hof van Twente;Overijssel;GM1735;2;"Den Haller; Stokkum";procedure;ontwerp;2026-02-13;bekendmaking;;nee;1;6;nee
+Kampen;Overijssel;GM0166;1;Kampen;recent;vastgesteld;2025-10-29;DSO;2025-10-29;ja;1;0;nee
+Lochem;Gelderland;GM0262;1;Berkeloord;eerder;vastgesteld;2024-09-13;DSO;2024-09-13;ja;1;2;nee
+Berg en Dal;Gelderland;GM1945;1;Ubbergen;recent;vastgesteld;2025-07-08;DSO;2025-07-08;ja;0;0;nee
+Elburg;Gelderland;GM0230;1;Elburg;recent;vastgesteld;2026-01-13;DSO;2026-01-13;ja;1;1;nee
+Deventer;Overijssel;GM0150;1;Deventer;procedure;ontwerp;2026-01-19;bekendmaking;2020-01-08;nee;2;4;nee
+Hattem;Gelderland;GM0244;1;Hattem;eerder;vastgesteld;2022-03-23;bekendmaking;2022-03-23;nee;0;2;nee
+Zaltbommel;Gelderland;GM0297;2;"Nederhemert - Zuid; Zaltbommel";eerder;vastgesteld;2022-12-01;bekendmaking;2022-12-01;nee;0;2;nee
+Ermelo;Gelderland;GM0233;2;"Landgoed Groevenbeek; Staverden";eerder;vastgesteld;2022-02-16;bekendmaking;2022-02-16;nee;0;7;nee
+Berkelland;Gelderland;GM1859;2;"Gelselaar; Mallemse Molen";eerder;vastgesteld;2024-06-12;bekendmaking;2024-06-12;nee;0;4;nee
+Harderwijk;Gelderland;GM0243;1;Harderwijk;recent;vastgesteld;2024-12-16;DSO;2024-12-16;ja;1;0;nee
+Aalten;Gelderland;GM0197;2;"Aalten; Bredevoort";procedure;ontwerp;2026-10-07;bekendmaking;;nee;1;1;nee
+West Betuwe;Gelderland;GM1960;3;"Acquoy; Beesd; Neerijnen / Waardenburg";eerder;vastgesteld;2022-05-24;bekendmaking;2022-05-24;nee;0;3;nee
+Apeldoorn;Gelderland;GM0200;3;"De Parken; Hoog Soeren; Radio Kootwijk";eerder;vastgesteld;2022-03-09;bekendmaking;2022-03-09;ja;1;8;nee
+Staphorst;Overijssel;GM0180;1;Staphorst;recent;vastgesteld;2026-03-04;DSO;2026-03-04;ja;1;0;nee
+Nunspeet;Gelderland;GM0302;1;Staverden;eerder;vastgesteld;2018-12-11;bekendmaking;2018-12-11;nee;0;3;nee
+Steenwijkerland;Overijssel;GM1708;3;"Blokzijl; Giethoorn; Vollenhove";recent;vastgesteld;2026-04-02;DSO;2026-04-02;ja;1;0;nee
+Hengelo (O);Overijssel;GM0164;1;Hengelo - Tuindorp 't Lansink;recent;vastgesteld;2025-05-15;DSO;2025-05-15;ja;1;10;nee
