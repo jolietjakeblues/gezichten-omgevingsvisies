@@ -7,30 +7,32 @@
 <meta name="description" content="Kaart en tabel van gemeenten met een rijksbeschermd stads- of dorpsgezicht en de status van hun omgevingsvisie.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<script src="vendor/leaflet/leaflet.js"></script>
 <style>
-/* Layout: kop, statusfilters, dan kaart links en tabel rechts, detail van de gekozen gemeente eronder. */
+/* Layout: kop, statusfilters en zoekbalk; daaronder de kaart links en rechts de lijst of het detail van de gekozen gemeente. */
 :root{
   --bg:#f4f5f2; --panel:#ffffff; --ink:#1d2a2e; --muted:#5d6b6e; --line:#d5dad6;
   --land:#e4e7e2; --accent:#0b5c6b;
-  --procedure:#c2410c; --recent:#1f6fb2; --eerder:#7c9a92; --geen:#a9aea9;
+  --procedure:#c2410c; --recent:#1f6fb2; --eerder:#7c9a92; --geen:#a9aea9; --gezicht:#8a1c7c;
   --display:"Source Serif 4",Georgia,serif; --body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#141b1d; --panel:#1c2528; --ink:#e6ecea; --muted:#9aa8a8; --line:#34413f;
     --land:#263134; --accent:#6cc4d4;
-    --procedure:#f0803c; --recent:#5aa9e6; --eerder:#6f918a; --geen:#5b6563; color-scheme:dark;
+    --procedure:#f0803c; --recent:#5aa9e6; --eerder:#6f918a; --geen:#5b6563; --gezicht:#d46bc8; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#141b1d; --panel:#1c2528; --ink:#e6ecea; --muted:#9aa8a8; --line:#34413f;
   --land:#263134; --accent:#6cc4d4;
-  --procedure:#f0803c; --recent:#5aa9e6; --eerder:#6f918a; --geen:#5b6563; color-scheme:dark;
+  --procedure:#f0803c; --recent:#5aa9e6; --eerder:#6f918a; --geen:#5b6563; --gezicht:#d46bc8; color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
-.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 48px;display:flex;flex-direction:column;gap:20px}
+.wrap{max-width:1500px;margin:0 auto;padding:28px 20px 48px;display:flex;flex-direction:column;gap:20px}
 h1{font-family:var(--display);font-size:1.9rem;line-height:1.15;margin:0;text-wrap:balance}
 h2{font-family:var(--display);font-size:1.25rem;margin:0;text-wrap:balance}
 h3{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px;font-weight:700}
@@ -46,21 +48,26 @@ a{color:var(--accent)}
 .chip small{display:block;color:var(--muted);font-size:.8rem}
 .dot{width:12px;height:12px;border-radius:3px;flex:none}
 .s-procedure{background:var(--procedure)}.s-recent{background:var(--recent)}.s-eerder{background:var(--eerder)}.s-geen{background:var(--geen)}
-.main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
-@media (max-width:860px){.main{grid-template-columns:1fr}}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.kaartpaneel{position:sticky;top:12px;padding:10px}
+#map{height:min(78vh,820px);min-height:420px;border-radius:6px;background:var(--land);font-family:var(--body)}
+#zij{height:calc(min(78vh,820px) + 62px);min-height:482px;overflow:auto;padding:0}
+#zij>div{padding:16px}
+#zij>div.tablebox{padding:0 16px 8px}
+@media (max-width:1050px){.main{grid-template-columns:1fr}.kaartpaneel{position:static}#map{height:60vh}#zij{height:auto;max-height:none;overflow:visible}}
+.lagen{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.9rem;margin-top:8px}
+.lagen fieldset{border:0;margin:0;padding:0;display:flex;gap:4px}
+.lagen label{border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+.lagen input{position:absolute;opacity:0}
+.lagen label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:600}
+.lagen label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.lagen .leg{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.lagen .leg i{width:14px;height:11px;border:2px solid var(--gezicht);background:color-mix(in srgb,var(--gezicht) 35%,transparent);display:inline-block;border-radius:2px}
+.gzlabel{background:#fff;color:#1d2a2e;border:1.5px solid #8a1c7c;border-radius:4px;padding:1px 6px;font:600 12px var(--body);box-shadow:none}
+.gzlabel::before{display:none}
+.terug{position:sticky;top:0;z-index:2;background:var(--panel);padding:10px 16px !important;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.link{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
-svg.map{width:100%;height:auto;display:block}
-.map path.gm{fill:var(--land);stroke:var(--panel);stroke-width:.8}
-.map path.sel{cursor:pointer}
-.map path.f-procedure{fill:var(--procedure)}.map path.f-recent{fill:var(--recent)}.map path.f-eerder{fill:var(--eerder)}.map path.f-geen{fill:var(--geen)}
-.map path.dim{opacity:.22}
-.map path.on{stroke:var(--ink);stroke-width:2.2}
-.map circle{fill:var(--panel);stroke:var(--ink);stroke-width:1;pointer-events:none}
-.map text{font:600 10px var(--body);fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:3;pointer-events:none}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85rem;color:var(--muted);margin-top:10px}
-.legend span{display:flex;align-items:center;gap:6px}
-.legend i{width:9px;height:9px;border-radius:50%;border:1px solid var(--ink);background:var(--panel);display:inline-block}
-.tablebox{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.93rem}
 th{font-size:.75rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -72,9 +79,8 @@ tbody tr.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
 tbody tr:focus-visible,.chip:focus-visible,.map path:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .pill{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-weight:600}
 .sub{color:var(--muted);font-size:.85rem}
-.detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px}
-@media (max-width:860px){.detail{grid-template-columns:1fr}}
-.dhead{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline}
+.detail{display:flex;flex-direction:column;gap:20px}
+.dhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline}
 .col{display:flex;flex-direction:column;gap:20px;min-width:0}
 ul.plain{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .tl li{display:grid;grid-template-columns:92px 104px minmax(0,1fr);gap:10px;align-items:baseline}
@@ -82,9 +88,9 @@ ul.plain{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;g
 .tl time{font-variant-numeric:tabular-nums;color:var(--muted)}
 .tag{font-size:.8rem;font-weight:600;border-radius:4px;padding:1px 7px;border:1px solid currentColor;justify-self:start;white-space:nowrap}
 .t-ontwerp,.t-voorbereiding{color:var(--procedure)}.t-vastgesteld{color:var(--recent)}.t-onduidelijk{color:var(--muted)}
-.locs{grid-column:1/-1;display:flex;flex-direction:column;gap:18px;border-top:1px solid var(--line);padding-top:16px}
+.locs{display:flex;flex-direction:column;gap:18px;border-top:1px solid var(--line);padding-top:16px}
 .doc{display:flex;flex-direction:column;gap:12px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
 .card{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .card h4{margin:0;font-size:1rem}
 svg.mini{width:100%;height:auto;display:block;background:var(--land);border-radius:6px}
@@ -106,17 +112,6 @@ svg.mini{width:100%;height:auto;display:block;background:var(--land);border-radi
 .btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
 .btn:hover{border-color:var(--muted)}
 .btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.mapbox{position:relative}
-.zoom{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:4px}
-.zoom .btn{width:36px;height:36px;padding:0;font-size:1.1rem;line-height:1}
-svg.map{touch-action:none;cursor:grab;user-select:none}
-svg.map.drag{cursor:grabbing}
-.map path{vector-effect:non-scaling-stroke}
-.map path.gz{fill:none;stroke:var(--ink);stroke-width:1.4;pointer-events:none}
-.map path.pt{fill:none;stroke-linecap:round;pointer-events:none}
-.map path.pt.o{stroke:var(--ink);stroke-width:7}.map path.pt.i{stroke:var(--panel);stroke-width:5}
-.map.far path.gz{display:none}.map.near path.pt{display:none}
-.tablebox{max-height:680px;overflow:auto;padding:0 16px 8px}
 .mark{font-size:.78rem;font-weight:600;border-radius:4px;padding:0 6px;border:1px solid currentColor;white-space:nowrap}
 .mark.sig{color:var(--accent)}.mark.own{color:var(--muted)}.mark.ont{color:var(--procedure)}
 .own{display:flex;flex-direction:column;gap:10px}
@@ -144,22 +139,29 @@ details.panel[open]>summary{margin-bottom:12px}
   </div>
 
   <div class="main">
-    <div class="panel">
-      <div class="mapbox">
-        <svg class="map far" id="map" role="img" aria-label="Kaart van gemeenten, gekleurd naar status van de omgevingsvisie"></svg>
-        <div class="zoom"><button type="button" class="btn" id="zin" aria-label="Inzoomen">+</button><button type="button" class="btn" id="zuit" aria-label="Uitzoomen">&minus;</button><button type="button" class="btn" id="zthuis" aria-label="Hele kaart">&#8962;</button></div>
+    <div class="panel kaartpaneel">
+      <div id="map" role="application" aria-label="Kaart van gemeenten, gekleurd naar status van de omgevingsvisie, met de rijksbeschermde gezichten"></div>
+      <div class="lagen">
+        <fieldset aria-label="Achtergrond">
+          <label><input type="radio" name="laag" value="grijs" checked> Kaart</label>
+          <label><input type="radio" name="laag" value="kleur"> Kaart in kleur</label>
+          <label><input type="radio" name="laag" value="lucht"> Luchtfoto</label>
+        </fieldset>
+        <span class="leg"><i></i> rijksbeschermd gezicht</span>
+        <span class="leg">Ongekleurd: gemeente zonder gezicht</span>
       </div>
-      <div class="legend"><span><i></i> rijksbeschermd gezicht; ingezoomd zie je de begrenzing</span><span>Lichtgrijs: gemeente zonder gezicht, niet onderzocht</span><span>Slepen verschuift de kaart</span></div>
     </div>
-    <div class="panel tablebox">
-      <table>
-        <thead><tr><th>Gemeente</th><th>Gezichten</th><th>Status omgevingsvisie</th><th>Laatste stap</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
+    <div class="panel" id="zij">
+      <div class="tablebox" id="lijst-vak">
+        <table>
+          <thead><tr><th>Gemeente</th><th>Gezichten</th><th>Status omgevingsvisie</th><th>Laatste stap</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="terug" id="terug" hidden><button type="button" class="btn" id="naarlijst">&larr; Terug naar de lijst</button><span class="sub" id="terugtekst"></span></div>
+      <div id="detail" aria-live="polite" hidden></div>
     </div>
   </div>
-
-  <section class="panel" id="detail" aria-live="polite"></section>
 
   <details class="panel" id="eigen">
     <summary>Eigen status invullen</summary>
@@ -175,6 +177,7 @@ details.panel[open]>summary{margin-bottom:12px}
       <h3>Bronnen</h3>
       <ul>
         <li>Gezichten: linked data van de RCE, {{N_TOTAAL}} beschermde gezichten met begrenzing; {{N_GEZICHTEN}} liggen in dit gebied.</li>
+        <li>Achtergrondkaart en luchtfoto: BRT Achtergrondkaart van het Kadaster en de landelijke luchtfoto van Beeldmateriaal Nederland, beide via PDOK.</li>
         <li>Gemeentegrenzen: Bestuurlijke Gebieden van het Kadaster (PDOK). Een gezicht hoort bij een gemeente als minstens 2% van het oppervlak daar ligt.</li>
         <li>Bekendmakingen in Gemeenteblad en Staatscourant met omgevingsvisie in de titel, via officielebekendmakingen.nl.</li>
         <li>DSO: geldende omgevingsvisies en ontwerpen van de gemeente, met de gebieden waaraan de tekst hangt. Een gebied telt mee als het een gezicht overlapt of er binnen 500 m van ligt.</li>
@@ -263,7 +266,7 @@ function verwerkLijst(tekst){
 function zichtbaar(g,metStatus=true){
   if(prov&&g.prov!==prov) return false;
   if(alleenOnt&&!g.o) return false;
-  if(zoek){const z=norm(zoek);if(!norm(g.naam).includes(z)&&!g.gez.some(x=>norm(x.n).includes(z))) return false}
+  if(zoek){const z=norm(zoek);if(!norm(g.naam).includes(z)&&!g.gez.some(x=>norm(x).includes(z))) return false}
   if(metStatus&&filter&&eff(g).status!==filter) return false;
   return true;
 }
@@ -312,7 +315,9 @@ function signalen(d){
 }
 async function renderDetail(){
   const g=sel.find(x=>x.naam===current), el=$("detail");
-  if(!g){el.innerHTML='<p class="note">Kies een gemeente op de kaart of in de tabel om de gezichten, de bronnen en de gebieden uit de visie te zien.</p>';return}
+  $("lijst-vak").hidden=!!g; $("terug").hidden=!g; el.hidden=!g;
+  if(!g){el.innerHTML="";return}
+  $("terugtekst").textContent=`${rijen().length} gemeenten in de lijst`;
   const e=eff(g);
   const kop=`<div class="dhead"><h2>${esc(g.naam)}</h2><span class="pill"><span class="dot s-${e.status}"></span>${ST[e.status]}</span><span class="sub">${g.prov}</span></div>`;
   if(!details[g.code]){
@@ -330,12 +335,14 @@ async function renderDetail(){
   else if(g.status==="eerder") ctx="Er is geen lopend traject gevonden in de bekendmakingen of het DSO.";
   else ctx="Geen omgevingsvisie gevonden in de bekendmakingen, het DSO of Ruimtelijke Plannen. Mogelijk draagt de visie een andere naam of is ze nog niet in procedure.";
   if(e.last) ctx+=` Laatste stap volgens ${BRON[e.last.bron]||e.last.bron}: ${SOORT[e.last.s].toLowerCase()}${e.last.d?", "+dat(e.last.d):""}.`;
-  const gz=d.gez.map(z=>`<li><b>${z.u?`<a href="${esc(z.u)}">${esc(z.n)}</a>`:esc(z.n)}</b><div class="sub">gezichtsnummer ${esc(z.nr)}, ${String(z.ha).replace(".",",")} ha${z.m?", ligt in meerdere gemeenten":""}</div></li>`).join("");
+  const gz=d.gez.map(z=>`<li><b>${z.u?`<a href="${esc(z.u)}">${esc(z.n)}</a>`:esc(z.n)}</b><div class="sub">gezichtsnummer ${esc(z.nr)}, ${String(z.ha).replace(".",",")} ha${z.m?", ligt in meerdere gemeenten":""} · <button type="button" class="link" data-gz="${esc(z.nr)}">toon op kaart</button></div></li>`).join("");
   const tl=d.pubs.slice().reverse().map(p=>`<li><time>${dat(p.d)}</time><span class="tag t-${p.s}">${SOORT[p.s]}${p.a?" *":""}</span><a href="${esc(p.u)}">${esc(p.t||"(zonder titel)")}</a></li>`).join("");
   el.innerHTML=`<div class="detail">${kop}
   <p class="note" style="grid-column:1/-1">${ctx}</p>${signalen(d)}
-  <div class="col"><div><h3>Rijksbeschermde gezichten (${d.gez.length})</h3><ul class="plain">${gz}</ul></div>${bronnen(d)}</div>
-  <div><h3>Bekendmakingen over de omgevingsvisie (${d.pubs.length})</h3>${tl?`<ul class="plain tl">${tl}</ul>`:'<p class="sub">Geen gevonden.</p>'}${d.pubs.some(p=>p.a)?'<p class="sub" style="margin-top:8px">* afgeleid uit de tekst of de koppeling met een regeling, niet uit de titel.</p>':""}</div>${gebieden(d)}</div>`;
+  <div><h3>Rijksbeschermde gezichten (${d.gez.length})</h3><ul class="plain">${gz}</ul></div>${gebieden(d)}${bronnen(d)}
+  <div><h3>Bekendmakingen over de omgevingsvisie (${d.pubs.length})</h3>${tl?`<ul class="plain tl">${tl}</ul>`:'<p class="sub">Geen gevonden.</p>'}${d.pubs.some(p=>p.a)?'<p class="sub" style="margin-top:8px">* afgeleid uit de tekst of de koppeling met een regeling, niet uit de titel.</p>':""}</div></div>`;
+  el.querySelectorAll("button[data-gz]").forEach(b=>b.onclick=()=>zoomGezicht(b.dataset.gz));
+  $("zij").scrollTop=0;
   el.querySelectorAll(".card li[data-k]").forEach(li=>{
     const p=el.querySelector(`.mini path[data-k="${li.dataset.k}"]`); if(!p) return;
     li.onmouseenter=()=>p.classList.add("hi"); li.onmouseleave=()=>p.classList.remove("hi");
@@ -367,71 +374,82 @@ function renderRows(){
 function csv(){
   const q=v=>/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
   const regels=[["gemeente","provincie","aantal_gezichten","gezichten","status","laatste_stap","datum","bron","ontwikkelgebieden_bij_gezicht"]];
-  for(const {g,e} of rijen()) regels.push([g.naam,g.prov,String(g.gez.length),g.gez.map(z=>z.n).join(", "),ST[e.status],e.last?SOORT[e.last.s]:"",e.last?e.last.d:"",e.last?e.last.bron:"",String(g.o||0)]);
+  for(const {g,e} of rijen()) regels.push([g.naam,g.prov,String(g.gez.length),g.gez.join(", "),ST[e.status],e.last?SOORT[e.last.s]:"",e.last?e.last.d:"",e.last?e.last.bron:"",String(g.o||0)]);
   return regels.map(r=>r.map(q).join(";")).join("\n");
 }
 
-// ---- kaart met zoomen en slepen
-const svg=$("map"), VOL={x:0,y:0,w:620,h:DATA.h};
-let view={...VOL};
-function zetView(){
-  svg.setAttribute("viewBox",`${view.x} ${view.y} ${view.w} ${view.h}`);
-  const ver=view.w>620/3.5;
-  svg.classList.toggle("far",ver);svg.classList.toggle("near",!ver);
-  const t=svg.querySelector("text");if(t){const f=view.w/620;t.style.fontSize=20*f+"px";t.style.strokeWidth=5*f;t.setAttribute("dy",-14*f)}
+// ---- kaart (Leaflet met achtergrond van PDOK)
+const PDOK="https://service.pdok.nl";
+const kaart=L.map("map",{zoomSnap:.5,minZoom:6,maxZoom:19,maxBounds:[[50.2,2.2],[54.1,8.2]]}).fitBounds([[50.75,3.35],[53.55,7.25]]);
+kaart.attributionControl.setPrefix(false);
+const BRT='Kaart: &copy; <a href="https://www.kadaster.nl">Kadaster</a>, BRT Achtergrondkaart via PDOK';
+const LAGEN={
+  grijs:L.tileLayer(PDOK+"/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png",{maxZoom:19,attribution:BRT}),
+  kleur:L.tileLayer(PDOK+"/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png",{maxZoom:19,attribution:BRT}),
+  lucht:L.tileLayer(PDOK+"/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg",{maxZoom:19,attribution:'Luchtfoto: &copy; <a href="https://www.beeldmateriaal.nl">Beeldmateriaal Nederland</a> via PDOK'})
+};
+let laag="grijs"; LAGEN.grijs.addTo(kaart);
+kaart.createPane("gezicht").style.zIndex=450;
+kaart.createPane("stip").style.zIndex=460;
+const KLEUR={procedure:"#c2410c",recent:"#1f6fb2",eerder:"#5f8f84",geen:"#8d938d"}; // vast: de achtergrondkaart is altijd licht
+const perNaam=Object.fromEntries(sel.map(g=>[g.naam,g]));
+let gmLaag=null, gzLaag=null, stipLaag=L.layerGroup(), gzPerNr={}, gmPerNaam={};
+function gmStijl(f){
+  const g=perNaam[f.properties.naam], lucht=laag==="lucht", z=kaart.getZoom();
+  if(!g) return {stroke:true,color:lucht?"#ffffff":"#7a8582",weight:.6,opacity:.7,fill:false,interactive:false};
+  const aan=g.naam===current, zicht=zichtbaar(g);
+  let vul=z<9.5?.65:z<11.5?.42:.15; if(lucht) vul=Math.min(vul,.3); if(!zicht) vul=.06; if(aan&&z>=11.5) vul=.06;
+  return {color:aan?(lucht?"#ffffff":"#1d2a2e"):(lucht?"#ffffff":"#56625f"),weight:aan?3.5:.8,opacity:aan?1:.8,fillColor:KLEUR[eff(g).status],fillOpacity:vul};
 }
-function zoom(f,cx,cy){
-  const w=Math.min(VOL.w,Math.max(VOL.w/60,view.w*f)), h=w*VOL.h/VOL.w;
-  cx=cx??view.x+view.w/2; cy=cy??view.y+view.h/2;
-  view={x:cx-(cx-view.x)*w/view.w,y:cy-(cy-view.y)*h/view.h,w,h};
-  zetView();
-}
-function zoomNaar(naam){
-  const p=[...svg.querySelectorAll("path.sel")].find(x=>x.dataset.n===naam); if(!p) return;
-  const b=p.getBBox(), w=Math.min(VOL.w,Math.max(b.width*2.2,b.height*2.2*VOL.w/VOL.h,40)), h=w*VOL.h/VOL.w;
-  view={x:b.x+b.width/2-w/2,y:b.y+b.height/2-h/2,w,h}; zetView();
+function gzStijl(f){
+  const lucht=laag==="lucht", k=lucht?"#ffe600":"#8a1c7c";
+  const eigen=current&&f.properties.gemeenten.includes(current);
+  return {pane:"gezicht",color:k,weight:eigen?3.5:2,opacity:1,fillColor:k,fillOpacity:lucht?.12:eigen?.4:.3};
 }
 function renderMap(){
-  let h="";
-  for(const g of DATA.g){
-    if(g.status){
-      const s=eff(g).status, dim=zichtbaar(g)?"":" dim";
-      h+=`<path class="gm sel f-${s}${dim}${g.naam===current?" on":""}" d="${g.d}" data-n="${esc(g.naam)}" tabindex="0" role="button" aria-label="${esc(g.naam)}: ${ST[s]}"><title>${esc(g.naam)}: ${ST[s]}</title></path>`;
-    } else h+=`<path class="gm" d="${g.d}"><title>${esc(g.naam)}</title></path>`;
-  }
-  h+=DATA.z.map(d=>`<path class="gz" d="${d}"></path>`).join("");
-  let pt="";
-  for(const g of sel){ if(!zichtbaar(g)) continue; for(const z of g.gez) pt+=`M${z.x},${z.y}h0`; }
-  h+=`<path class="pt o" d="${pt}"></path><path class="pt i" d="${pt}"></path>`;
-  const c=sel.find(g=>g.naam===current);
-  if(c) h+=`<text x="${c.c[0]}" y="${c.c[1]}" text-anchor="middle">${esc(c.naam)}</text>`;
-  svg.innerHTML=h; zetView();
-  svg.querySelectorAll("path.sel").forEach(p=>{
-    p.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick(p.dataset.n)}};
+  if(!gmLaag) return;
+  gmLaag.setStyle(gmStijl); gzLaag.setStyle(gzStijl);
+  const sel_=gmPerNaam[current]; if(sel_) sel_.bringToFront();
+  const lucht=laag==="lucht", ver=kaart.getZoom()<10.5;
+  stipLaag.eachLayer(l=>{
+    const zicht=l.gem.some(n=>perNaam[n]&&zichtbaar(perNaam[n]));
+    l.setStyle({opacity:ver&&zicht?1:0,fillOpacity:ver&&zicht?1:0,color:lucht?"#1d2a2e":"#ffffff",fillColor:lucht?"#ffe600":"#8a1c7c"});
+  });
+  gzLaag.eachLayer(l=>{
+    const eigen=current&&l.feature.properties.gemeenten.includes(current);
+    if(eigen&&!l.vast){l.unbindTooltip();l.bindTooltip(l.feature.properties.naam,{permanent:true,direction:"top",className:"gzlabel",pane:"tooltipPane"});l.vast=true}
+    else if(!eigen&&l.vast){l.unbindTooltip();l.bindTooltip(l.feature.properties.naam,{sticky:true,className:"gzlabel"});l.vast=false}
   });
 }
-let sleep=null;
-svg.addEventListener("pointerdown",e=>{sleep={x:e.clientX,y:e.clientY,v:{...view},ver:false,doel:e.target};svg.setPointerCapture(e.pointerId)});
-svg.addEventListener("pointermove",e=>{
-  if(!sleep) return;
-  const dx=e.clientX-sleep.x, dy=e.clientY-sleep.y;
-  if(!sleep.ver&&Math.hypot(dx,dy)<5) return;
-  sleep.ver=true; svg.classList.add("drag");
-  const k=view.w/svg.clientWidth; view={...view,x:sleep.v.x-dx*k,y:sleep.v.y-dy*k}; zetView();
-});
-svg.addEventListener("pointerup",e=>{
-  if(sleep&&!sleep.ver&&sleep.doel.dataset&&sleep.doel.dataset.n) pick(sleep.doel.dataset.n);
-  sleep=null; svg.classList.remove("drag");
-});
-svg.addEventListener("pointercancel",()=>{sleep=null;svg.classList.remove("drag")});
-svg.addEventListener("dblclick",e=>{const r=svg.getBoundingClientRect();zoom(.5,view.x+(e.clientX-r.left)/r.width*view.w,view.y+(e.clientY-r.top)/r.height*view.h)});
-$("zin").onclick=()=>zoom(.5); $("zuit").onclick=()=>zoom(2); $("zthuis").onclick=()=>{view={...VOL};zetView()};
+function zoomNaar(naam){const l=gmPerNaam[naam]; if(l) kaart.fitBounds(l.getBounds(),{padding:[24,24],maxZoom:14})}
+function zoomGezicht(nr){const l=gzPerNr[nr]; if(l){kaart.fitBounds(l.getBounds(),{padding:[60,60],maxZoom:17}); if(matchMedia("(max-width:1050px)").matches) $("map").scrollIntoView({behavior:"smooth",block:"center"})}}
+kaart.on("zoomend",renderMap);
+document.querySelectorAll('input[name="laag"]').forEach(r=>r.onchange=()=>{kaart.removeLayer(LAGEN[laag]);laag=r.value;LAGEN[laag].addTo(kaart);renderMap()});
+async function laadKaart(){
+  try{
+    const [gm,gz]=await Promise.all(["gemeenten","gezichten"].map(n=>fetch(`data/kaart/${n}.geojson`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})));
+    gmLaag=L.geoJSON(gm,{style:gmStijl,onEachFeature:(f,l)=>{
+      const g=perNaam[f.properties.naam]; gmPerNaam[f.properties.naam]=l; if(!g) return;
+      l.bindTooltip(()=>`${g.naam}: ${ST[eff(g).status]}`,{sticky:true});
+      l.on("click",()=>pick(g.naam,kaart.getZoom()<10));
+    }}).addTo(kaart);
+    gzLaag=L.geoJSON(gz,{style:gzStijl,onEachFeature:(f,l)=>{
+      gzPerNr[f.properties.nr]=l;
+      l.bindTooltip(f.properties.naam,{sticky:true,className:"gzlabel"});
+      l.on("click",()=>{const n=f.properties.gemeenten.find(x=>perNaam[x]); if(n) pick(n,false)});
+      const m=L.circleMarker(l.getBounds().getCenter(),{pane:"stip",radius:3.5,weight:1,interactive:false}); m.gem=f.properties.gemeenten; stipLaag.addLayer(m);
+    }}).addTo(kaart);
+    stipLaag.addTo(kaart);
+    renderMap(); if(current) zoomNaar(current);
+  }catch(err){$("map").insertAdjacentHTML("beforeend",'<p class="note" style="position:absolute;z-index:1000;inset:auto 12px 12px 12px;background:var(--panel);padding:10px;border-radius:6px">De kaartlagen konden niet worden geladen. Open de pagina via een webserver en niet als los bestand.</p>')}
+}
 
 function pick(n,zoomen){
   current=n; const g=sel.find(x=>x.naam===n);
   if(g) history.replaceState(null,"","#"+g.code);
   renderMap();renderRows();renderDetail();
   if(zoomen) zoomNaar(n);
+  if(g&&matchMedia("(max-width:1050px)").matches) $("zij").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function renderAll(){renderFilters();renderMap();renderRows();renderDetail()}
 
@@ -458,8 +476,10 @@ if(DATA.landelijk){
 }
 const start=sel.find(g=>"#"+g.code===location.hash);
 if(start) current=start.naam;
+$("naarlijst").onclick=()=>{current=null;history.replaceState(null,"",location.pathname);renderAll();const r=document.querySelector("#rows tr");if(r)r.focus({preventScroll:true})};
+addEventListener("hashchange",()=>{const g=sel.find(x=>"#"+x.code===location.hash);if(g&&g.naam!==current)pick(g.naam,true)});
 renderAll();
-if(start) zoomNaar(start.naam);
+laadKaart();
 </script>
 </body>
 </html>
