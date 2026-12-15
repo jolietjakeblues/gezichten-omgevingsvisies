@@ -1,0 +1,11 @@
+# Tussenresultaten van de bronnen; build.py maakt ze opnieuw aan.
+cache/
+__pycache__/
+*.pyc
+# Werk van een collega, alleen ter vergelijking. Niet publiceren zonder overleg.
+referentie/
+# Cloudflare
+.wrangler/
+node_modules/
+# Lokale instellingen van Claude
+.claude/
