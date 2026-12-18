@@ -13,16 +13,16 @@ verschijnt het detail naast de kaart. Per gemeente zie je de
 gezichten, de bekendmakingen over de omgevingsvisie, de visie en ontwerpen in het
 DSO, de oudere structuurvisies en de gebieden uit de visie die bij een gezicht liggen.
 
-## Stand bij de laatste run (peildatum 15 december 2026)
+## Stand bij de laatste run (peildatum 18 december 2026)
 
 472 gezichten in 189 gemeenten.
 
 | Status | Gemeenten |
 |---|---|
-| In procedure | 26 |
+| In procedure | 28 |
 | Recent vastgesteld (laatste twee jaar) | 66 |
-| Eerder vastgesteld | 85 |
-| Geen visie gevonden | 12 |
+| Eerder vastgesteld | 87 |
+| Geen visie gevonden | 8 |
 
 Van de 189 gemeenten hebben er 86 een omgevingsvisie in het DSO. Er staan 74
 ontwerp-omgevingsvisies in het DSO en 438 structuurvisies in Ruimtelijke Plannen.
@@ -33,7 +33,7 @@ gebieden uit een visie op of binnen 500 m van een gezicht. Daarvan hebben er 259
 ontwikkelterm in de naam of groep, verdeeld over 74 gezichten in 35 gemeenten.
 
 Overijssel en Gelderland, waar de vraag vandaan kwam: 35 gemeenten, waarvan 4 in
-procedure (Aalten, Deventer, Nijmegen, Zwolle), 15 recent vastgesteld, 15 eerder
+procedure (Aalten, Deventer, Nijmegen, Zwolle), 14 recent vastgesteld, 16 eerder
 vastgesteld en 1 zonder gevonden visie (Doesburg).
 
 ## Mappen
@@ -41,7 +41,10 @@ vastgesteld en 1 zonder gevonden visie (Doesburg).
 | Pad | Inhoud |
 |---|---|
 | `public/` | De site. Alleen deze map gaat online. |
-| `public/index.html` | De pagina met kaart en tabel. |
+| `public/index.html` | De pagina: links zoeken, filteren en de lijst of één gemeente, rechts de kaart. |
+| `public/404.html`, `robots.txt`, `sitemap.xml`, `og.png` | Foutpagina, aanwijzingen voor zoekmachines en de afbeelding bij het delen van de link. De build schrijft ze. |
+| `public/favicon.svg` | Pictogram in het tabblad. |
+| `public/vendor/fonts/` | Het lettertype Schibsted Grotesk (SIL Open Font License), meegeleverd. |
 | `public/data/gemeente/GMxxxx.json` | Detail per gemeente. De pagina laadt dit bij het aanklikken. |
 | `public/data/kaart/` | Kaartlagen voor de pagina: gemeentegrenzen en gezichten, vereenvoudigd (WGS84). |
 | `public/vendor/leaflet/` | Leaflet 1.9.4, de kaartbibliotheek. Meegeleverd, dus geen afhankelijkheid van een CDN. |
@@ -53,10 +56,15 @@ vastgesteld en 1 zonder gevonden visie (Doesburg).
 | `public/data/visies_dso_annotaties.csv` | Per visie: aantal tekstdelen, hoeveel alleen aan de hele gemeente hangen, aantal gebieden. |
 | `public/data/visiegebieden_bij_gezichten.csv` | Elk gebied uit een visie dat een gezicht overlapt of er binnen 500 m van ligt. |
 | `public/data/handmatige_signalen.csv` | Kopie van de signalen die in de pagina staan. |
+| `public/data/erfgoed/GMxxxx.json` | Rijksmonumenten, archeologische rijksmonumenten en werelderfgoed per gezicht. De pagina laadt dit pas na een klik op de knop. |
+| `public/data/kaart/werelderfgoed.geojson` | Kernzones van het werelderfgoed, vereenvoudigd. |
+| `public/data/erfgoed_in_gezichten.csv` | Per gezicht: aantal rijksmonumenten, aantal archeologische rijksmonumenten, werelderfgoed. |
+| `public/data/rijksmonumenten_in_gezichten.csv` | Elk rijksmonument in een gezicht, met nummer, naam, adres, type en link naar het register. |
 | `invoer/handmatige_signalen.csv` | Wat je zelf bijhoudt: signalen uit gemeentesites en raadsstukken. |
 | `scripts/instellingen.py` | Alles wat je bijstelt: provincies, termijnen, trefwoorden, uitzonderingen. |
 | `scripts/build.py` | Haalt de bronnen op, bepaalt de status en schrijft `public/` opnieuw. |
 | `scripts/template.html` | Sjabloon van de pagina (opmaak en script). |
+| `scripts/404.html` | Sjabloon van de foutpagina. |
 | `referentie/` | De statische pagina van Ruben, ter vergelijking. Staat in `.gitignore`. |
 | `cache/` | Ruwe antwoorden van de bronnen, één bestand per gemeente of document. Staat in `.gitignore`. |
 | `.github/workflows/pages.yml` | Zet `public/` op GitHub Pages bij elke push naar `main`. |
@@ -133,6 +141,9 @@ python -m http.server 8765 --directory public
 Open daarna `http://localhost:8765`. Een link naar één gemeente heeft de vorm
 `http://localhost:8765/#GM0193`.
 
+Een ander adres dan GitHub Pages? Pas `SITE_URL` aan in `scripts/instellingen.py` en
+bouw opnieuw. Canonical, deelafbeelding, sitemap en de foutpagina volgen dat adres.
+
 ## Publiceren
 
 De map `public/` is de hele site, zonder bouwstap bij de hoster. De gekozen route is
@@ -184,12 +195,23 @@ De status van de gemeente volgt uit de drie bronnen samen:
   houdt Apeldoorn 2022 en Arnhem 2023. Staat de visie niet in het DSO, dan telt de
   laatste vaststelling uit de bekendmakingen, en anders die uit Ruimtelijke Plannen.
 - **In procedure:** er is een ontwerp (bekendmaking of DSO) of een voorbereidende
-  stap van na de laatste vaststelling of wijziging.
+  stap van na de laatste vaststelling of wijziging. Een stap van meer dan drie jaar
+  oud zonder vervolg telt niet meer (`PROCEDURE_JAREN`). In `gemeenten.csv` staat
+  dan `oude_procedurestap_zonder_vervolg = ja`.
 - **Recent vastgesteld:** vaststelling minder dan twee jaar geleden.
 - **Eerder vastgesteld:** oudere vaststelling.
 - **Geen visie gevonden:** niets herkend in een van de bronnen.
 - **Handmatig signaal:** gaat voor als het een status en datum heeft en nieuwer is
-  dan de laatste stap uit de bronnen.
+  dan de laatste stap uit de bronnen. Leveren de bronnen niets op, dan telt een
+  signaal met status ook zonder datum.
+
+Drie filters houden ruis buiten de status:
+
+- Alleen publicaties van gemeenten tellen. Zo raken Groningen en Utrecht niet
+  vermengd met de provincie met dezelfde naam.
+- Titels over een provinciale of nationale omgevingsvisie vallen af (`NIET_GEMEENTELIJK`).
+- Een vastgestelde bouwstenennotitie, startnotitie, koersdocument of participatieplan
+  is voorbereiding en geen vaststelling van de visie (`VOORBEREIDEND`).
 
 ## Gebieden uit de visie bij een gezicht
 
@@ -212,6 +234,32 @@ Het script kijkt naar de geldende visies en, als dat nieuwer is, het laatste
 ontwerp. Om het aantal aanroepen te beperken haalt het alleen de geometrie op van
 gebieden waarvan de omhullende rechthoek bij een gezicht in de buurt komt.
 
+## Erfgoed in de gezichten
+
+Bij een gemeente staat de knop **Toon erfgoed in de gezichten**. Standaard staat dit uit.
+Na een klik toont de kaart de rijksmonumenten (blauwe stip), de archeologische
+rijksmonumenten (oranje stippellijn) en het werelderfgoed (groene stippellijn). In het
+paneel staat per gezicht het aantal, een lijst en een link naar de erfgoeddemo.
+
+De gegevens komen uit de Elasticsearch-service `Erfgoed-sdo-nl5` op de dataset
+`erfgoed-sdo` van de RCE, dezelfde bron als de demo in `C:\AI\elastic-erfgoed`. De build
+haalt alle rijksmonumenten en het werelderfgoed één keer op en legt ze naast de gezichten.
+De regel is die van de demo: een monument ligt in het gezicht als een punt op zijn
+geometrie in het vlak valt, of minstens een kwart van zijn vlak het gezicht overlapt.
+Werelderfgoed telt mee als het minstens 1% van het gezicht bedekt.
+
+Stand 18 december 2026: 35.164 rijksmonumenten en 65 archeologische rijksmonumenten in
+een gezicht, en 35 gezichten die in werelderfgoed liggen.
+
+Let op:
+
+- De pagina zelf vraagt de service niet aan. Verdwijnt de service, dan blijft de pagina
+  werken met de laatst gebouwde gegevens. Alleen opnieuw bouwen met `--vers` lukt dan niet.
+- Van werelderfgoed zit alleen de kernzone in de index, niet de bufferzone.
+- Archeologische terreinen zonder rijksbescherming (AMK) zitten er niet in. Die hebben
+  in deze bron geen geometrie.
+- De link naar de erfgoeddemo wijst naar een demo. Die kan verdwijnen.
+
 ## Beperkingen
 
 - De classificatie van bekendmakingen is automatisch en niet per stuk nagelopen.
@@ -221,10 +269,15 @@ gebieden waarvan de omhullende rechthoek bij een gezicht in de buurt komt.
   bron, zoals Dinkelland, telt de DSO-datum terwijl de visie ouder kan zijn.
 - Gebieden zijn er alleen voor visies en ontwerpen in het DSO. Voor de 103
   gemeenten zonder visie in het DSO ontbreken ze, tenzij er een ontwerp is.
-- De landelijke uitkomst is niet per gemeente nagelopen. Alleen Overijssel en
-  Gelderland zijn vergeleken met een eerdere, handmatig gecontroleerde run.
-- Twaalf gemeenten hebben geen gevonden visie. Bij de meeste is er wel een visie,
-  maar zonder het woord omgevingsvisie in de titel van een bekendmaking.
+- De landelijke uitkomst is op 18 december 2026 nagelopen op de opvallende gevallen:
+  de gemeenten zonder gevonden visie, de gemeenten in procedure en de verschillen met
+  de lijst van Ruben. De overige gemeenten zijn niet stuk voor stuk gecontroleerd.
+  Overijssel en Gelderland zijn wel vergeleken met een handmatig gecontroleerde run.
+- De signalen die bij het nalopen zijn toegevoegd komen uit zoekresultaten. De bron
+  zelf is niet gelezen, dus ze staan op `gecontroleerd = nee`.
+- Acht gemeenten hebben geen gevonden visie: Baarn, Brunssum, Cranendonck, Doesburg,
+  Harlingen, Schiermonnikoog, Schouwen-Duiveland en Texel. Bij de meeste staat een
+  signaal met wat er wel bekend is.
 - Gemeenten gebruiken de groepen bij gebieden verschillend. Arnhem zet
   bijvoorbeeld beleidsthema's in de groep bedrijventerrein. Het oranje merk is
   daardoor bij sommige gemeenten ruim.

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jolietjakeblues.github.io/gezichten-omgevingsvisies/sitemap.xml

@@ -3,230 +3,327 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gezichten en omgevingsvisies</title>
-<meta name="description" content="Kaart en tabel van gemeenten met een rijksbeschermd stads- of dorpsgezicht en de status van hun omgevingsvisie.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<title>Gezichten en omgevingsvisies: status per gemeente</title>
+<meta name="description" content="Kaart van alle gemeenten met een rijksbeschermd stads- of dorpsgezicht en de status van hun omgevingsvisie: in procedure, recent of eerder vastgesteld. Met de gebieden uit de visie die bij een gezicht liggen.">
+<link rel="canonical" href="https://jolietjakeblues.github.io/gezichten-omgevingsvisies/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="nl_NL">
+<meta property="og:title" content="Gezichten en omgevingsvisies: status per gemeente">
+<meta property="og:description" content="Waar loopt een omgevingsvisietraject in een gemeente met een rijksbeschermd stads- of dorpsgezicht? 472 gezichten in 189 gemeenten.">
+<meta property="og:url" content="https://jolietjakeblues.github.io/gezichten-omgevingsvisies/">
+<meta property="og:image" content="https://jolietjakeblues.github.io/gezichten-omgevingsvisies/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kaart van Nederland met gemeenten gekleurd naar de status van hun omgevingsvisie">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#131a2b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<script src="vendor/leaflet/leaflet.js"></script>
 <style>
-/* Layout: kop, statusfilters en zoekbalk; daaronder de kaart links en rechts de lijst of het detail van de gekozen gemeente. */
+/* Opzet: smalle kopbalk, links een paneel (zoeken, verdeling, lijst of gemeente), rechts de kaart die de rest vult. */
+@font-face{font-family:"Schibsted Grotesk";src:url("vendor/fonts/schibsted-grotesk-latin.woff2") format("woff2");font-weight:400 900;font-display:swap}
 :root{
-  --bg:#f4f5f2; --panel:#ffffff; --ink:#1d2a2e; --muted:#5d6b6e; --line:#d5dad6;
-  --land:#e4e7e2; --accent:#0b5c6b;
-  --procedure:#c2410c; --recent:#1f6fb2; --eerder:#7c9a92; --geen:#a9aea9; --gezicht:#8a1c7c;
-  --display:"Source Serif 4",Georgia,serif; --body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  --bg:#f3f5f9; --panel:#ffffff; --ink:#131a2b; --muted:#566178; --line:#dde3ec; --soft:#eef1f7;
+  --accent:#3535d6; --gezicht:#b5179e;
+  --procedure:#f2a007; --recent:#109c8c; --eerder:#7f93ae; --geen:#c5ccd6;
+  --font:"Schibsted Grotesk","Segoe UI",system-ui,sans-serif;
+  --r:10px;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#141b1d; --panel:#1c2528; --ink:#e6ecea; --muted:#9aa8a8; --line:#34413f;
-    --land:#263134; --accent:#6cc4d4;
-    --procedure:#f0803c; --recent:#5aa9e6; --eerder:#6f918a; --geen:#5b6563; --gezicht:#d46bc8; color-scheme:dark;
+    --bg:#0e1422; --panel:#161e31; --ink:#e9edf5; --muted:#9aa6bd; --line:#2a3550; --soft:#1e2841;
+    --accent:#9c9cff; --gezicht:#ee6ad8;
+    --procedure:#f5b53a; --recent:#35c2b1; --eerder:#8298b6; --geen:#56617a; color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#141b1d; --panel:#1c2528; --ink:#e6ecea; --muted:#9aa8a8; --line:#34413f;
-  --land:#263134; --accent:#6cc4d4;
-  --procedure:#f0803c; --recent:#5aa9e6; --eerder:#6f918a; --geen:#5b6563; --gezicht:#d46bc8; color-scheme:dark;
+  --bg:#0e1422; --panel:#161e31; --ink:#e9edf5; --muted:#9aa6bd; --line:#2a3550; --soft:#1e2841;
+  --accent:#9c9cff; --gezicht:#ee6ad8;
+  --procedure:#f5b53a; --recent:#35c2b1; --eerder:#8298b6; --geen:#56617a; color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
-.wrap{max-width:1500px;margin:0 auto;padding:28px 20px 48px;display:flex;flex-direction:column;gap:20px}
-h1{font-family:var(--display);font-size:1.9rem;line-height:1.15;margin:0;text-wrap:balance}
-h2{font-family:var(--display);font-size:1.25rem;margin:0;text-wrap:balance}
-h3{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px;font-weight:700}
-p{margin:0}
-.lead{max-width:68ch;color:var(--muted)}
-.lead b{color:var(--ink)}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
 a{color:var(--accent)}
-.filters{display:flex;flex-wrap:wrap;gap:10px}
-.chip{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:10px;text-align:left}
-.chip:hover{border-color:var(--muted)}
-.chip[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-.chip .n{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
-.chip small{display:block;color:var(--muted);font-size:.8rem}
-.dot{width:12px;height:12px;border-radius:3px;flex:none}
-.s-procedure{background:var(--procedure)}.s-recent{background:var(--recent)}.s-eerder{background:var(--eerder)}.s-geen{background:var(--geen)}
-.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
-.kaartpaneel{position:sticky;top:12px;padding:10px}
-#map{height:min(78vh,820px);min-height:420px;border-radius:6px;background:var(--land);font-family:var(--body)}
-#zij{height:calc(min(78vh,820px) + 62px);min-height:482px;overflow:auto;padding:0}
-#zij>div{padding:16px}
-#zij>div.tablebox{padding:0 16px 8px}
-@media (max-width:1050px){.main{grid-template-columns:1fr}.kaartpaneel{position:static}#map{height:60vh}#zij{height:auto;max-height:none;overflow:visible}}
-.lagen{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.9rem;margin-top:8px}
-.lagen fieldset{border:0;margin:0;padding:0;display:flex;gap:4px}
-.lagen label{border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
-.lagen input{position:absolute;opacity:0}
-.lagen label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:600}
-.lagen label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
-.lagen .leg{display:flex;align-items:center;gap:6px;color:var(--muted)}
-.lagen .leg i{width:14px;height:11px;border:2px solid var(--gezicht);background:color-mix(in srgb,var(--gezicht) 35%,transparent);display:inline-block;border-radius:2px}
-.gzlabel{background:#fff;color:#1d2a2e;border:1.5px solid #8a1c7c;border-radius:4px;padding:1px 6px;font:600 12px var(--body);box-shadow:none}
-.gzlabel::before{display:none}
-.terug{position:sticky;top:0;z-index:2;background:var(--panel);padding:10px 16px !important;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
-.link{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
-table{border-collapse:collapse;width:100%;font-size:.93rem}
-th{font-size:.75rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-td.num{text-align:right;font-variant-numeric:tabular-nums}
-tbody tr{cursor:pointer}
-thead th{position:sticky;top:0;background:var(--panel);z-index:1}
-tbody tr:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
-tbody tr.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
-tbody tr:focus-visible,.chip:focus-visible,.map path:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.pill{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-weight:600}
-.sub{color:var(--muted);font-size:.85rem}
-.detail{display:flex;flex-direction:column;gap:20px}
-.dhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline}
-.col{display:flex;flex-direction:column;gap:20px;min-width:0}
-ul.plain{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.tl li{display:grid;grid-template-columns:92px 104px minmax(0,1fr);gap:10px;align-items:baseline}
-@media (max-width:520px){.tl li{grid-template-columns:92px minmax(0,1fr)}.tl li a{grid-column:1/-1}}
-.tl time{font-variant-numeric:tabular-nums;color:var(--muted)}
-.tag{font-size:.8rem;font-weight:600;border-radius:4px;padding:1px 7px;border:1px solid currentColor;justify-self:start;white-space:nowrap}
-.t-ontwerp,.t-voorbereiding{color:var(--procedure)}.t-vastgesteld{color:var(--recent)}.t-onduidelijk{color:var(--muted)}
-.locs{display:flex;flex-direction:column;gap:18px;border-top:1px solid var(--line);padding-top:16px}
-.doc{display:flex;flex-direction:column;gap:12px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
-.card{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
-.card h4{margin:0;font-size:1rem}
-svg.mini{width:100%;height:auto;display:block;background:var(--land);border-radius:6px}
-.mini path.a{fill:var(--eerder);fill-opacity:.16;stroke:var(--eerder);stroke-width:.6}
-.mini path.a.o{fill:var(--procedure);fill-opacity:.28;stroke:var(--procedure);stroke-width:.9}
-.mini path.a.hi{fill-opacity:.7;stroke-width:1.6}
-.mini path.gz{fill:none;stroke:var(--ink);stroke-width:2}
-.card li{cursor:default}
-.card li.o b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--procedure);margin-right:6px}
-.card details summary{cursor:pointer;color:var(--accent);font-size:.9rem}
-.card details ul{margin-top:8px}
-.note{font-size:.9rem;color:var(--muted);max-width:75ch}
-.method{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
-.method ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:.92rem}
-.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.tools input[type=search],.tools select,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
-.tools input[type=search]{flex:1 1 260px;min-width:0}
-.tools label.chk{display:flex;gap:6px;align-items:center;font-size:.93rem}
-.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--panel);padding:8px 12px;border-radius:8px;z-index:2000}
+.skip:focus{left:8px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.app{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(380px,460px) minmax(0,1fr);height:100dvh}
+.top{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:10px 18px;background:#131a2b;color:#fff}
+.top h1{font-size:1.12rem;font-weight:750;letter-spacing:-.01em}
+.top p{font-size:.9rem;color:#c3cbdb;flex:1 1 320px;min-width:0}
+.top .btn{background:transparent;color:inherit;border-color:#56617a}
+.top .btn:hover{border-color:#fff}
+.top :focus-visible{outline-color:#fff}
+
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:.92rem;font-weight:550}
 .btn:hover{border-color:var(--muted)}
-.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.mark{font-size:.78rem;font-weight:600;border-radius:4px;padding:0 6px;border:1px solid currentColor;white-space:nowrap}
-.mark.sig{color:var(--accent)}.mark.own{color:var(--muted)}.mark.ont{color:var(--procedure)}
-.own{display:flex;flex-direction:column;gap:10px}
-.own textarea{width:100%;min-height:110px;font-family:ui-monospace,Consolas,monospace;font-size:.9rem}
-details.panel>summary{cursor:pointer;font-weight:600}
-details.panel[open]>summary{margin-bottom:12px}
+.btn.primair{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.link{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
+
+.zij{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.zoekvak{padding:14px 16px 12px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid var(--line)}
+.zoek{position:relative}
+.zoek input{width:100%;padding:11px 12px 11px 40px;border:1.5px solid var(--line);border-radius:var(--r);background:var(--soft);font-size:1.02rem}
+.zoek input::placeholder{color:var(--muted)}
+.zoek input:focus{background:var(--panel);border-color:var(--accent);outline:none}
+.zoek svg{position:absolute;left:13px;top:50%;translate:0 -50%;color:var(--muted);pointer-events:none}
+
+/* De verdeling over de statussen is tegelijk het filter. */
+.balk{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px}
+.balk span{min-width:3px;transition:opacity .15s}
+.balk span.uit{opacity:.25}
+.stand{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stand button{width:100%;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:5px 8px;cursor:pointer}
+.stand button:hover{background:var(--soft)}
+.stand button[aria-pressed="true"]{background:var(--soft);border-color:var(--ink)}
+.stand b{font-size:1.25rem;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.1}
+.stand small{grid-column:2;color:var(--muted);font-size:.82rem;line-height:1.2}
+.stand .naam{display:flex;align-items:baseline;gap:7px}
+.vlak{width:11px;height:11px;border-radius:3px;flex:none;display:inline-block}
+.s-procedure{background:var(--procedure)}.s-recent{background:var(--recent)}.s-eerder{background:var(--eerder)}.s-geen{background:var(--geen)}
+.opties{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.9rem}
+.opties select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);max-width:100%}
+.opties label{display:flex;gap:6px;align-items:center}
+.teller{padding:8px 16px;font-size:.86rem;color:var(--muted);display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+
+.rol{overflow:auto;min-height:0;flex:1}
+.lijst{list-style:none;margin:0;padding:0}
+.lijst button{width:100%;display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:0 12px;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 16px 10px 0;cursor:pointer}
+.lijst button:hover{background:var(--soft)}
+.lijst button:focus-visible{outline-offset:-2px}
+.lijst .streep{align-self:stretch;border-radius:0 3px 3px 0}
+.lijst .gm{font-weight:650;display:block}
+.lijst .sub{display:block}
+.lijst .rechts{text-align:right;font-size:.86rem;color:var(--muted);white-space:nowrap}
+.lijst .rechts b{display:block;color:var(--ink);font-weight:600}
+.sub{color:var(--muted);font-size:.86rem}
+.merk{display:inline-block;font-size:.76rem;font-weight:650;border-radius:5px;padding:1px 7px;margin:3px 4px 0 0;background:var(--soft);color:var(--ink)}
+.merk.ont{background:color-mix(in srgb,var(--procedure) 26%,var(--panel))}
+.leeg{padding:28px 16px;color:var(--muted)}
+.leeg button{margin-top:10px}
+
+.detail{padding:0 16px 28px;display:flex;flex-direction:column;gap:22px}
+.dkop{position:sticky;top:0;z-index:2;background:var(--panel);margin:0 -16px;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.dkop h2{font-size:1.5rem;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.dkop h2:focus{outline:none}
+.dkop .rij{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.pil{display:inline-flex;align-items:center;gap:7px;font-weight:650;background:var(--soft);border-radius:999px;padding:3px 11px 3px 9px;font-size:.92rem}
+.uitleg{max-width:62ch}
+.detail h3{font-size:1rem;font-weight:750;margin-bottom:8px}
+.detail h3 small{font-weight:400;color:var(--muted);font-size:.86rem;margin-left:4px}
+ul.plain{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
 .sigs li{border-left:3px solid var(--accent);padding-left:10px}
+.tl li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:2px 10px;align-items:baseline}
+.tl time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.9rem}
+.tag{font-size:.76rem;font-weight:650;border-radius:5px;padding:1px 7px;background:var(--soft);white-space:nowrap;margin-right:6px}
+.t-ontwerp,.t-voorbereiding{background:color-mix(in srgb,var(--procedure) 30%,var(--panel))}
+.t-vastgesteld{background:color-mix(in srgb,var(--recent) 28%,var(--panel))}
+details.meer>summary{cursor:pointer;color:var(--accent);font-size:.92rem;margin-top:8px}
+details.meer>ul{margin-top:9px}
+.doc{display:flex;flex-direction:column;gap:10px}
+.doc+.doc{margin-top:16px}
+.kaartjes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.kaartje{border:1px solid var(--line);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.kaartje h4{margin:0;font-size:.95rem;font-weight:700}
+svg.mini{width:100%;height:auto;display:block;background:var(--soft);border-radius:6px}
+.mini path.a{fill:var(--eerder);fill-opacity:.18;stroke:var(--eerder);stroke-width:.6}
+.mini path.a.o{fill:var(--procedure);fill-opacity:.4;stroke:var(--procedure);stroke-width:.9}
+.mini path.a.hi{fill-opacity:.8;stroke-width:1.6}
+.mini path.gz{fill:none;stroke:var(--gezicht);stroke-width:2.2}
+.kaartje li.o b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--procedure);margin-right:6px}
+
+.kaartvak{position:relative;min-height:0;min-width:0}
+#map{position:absolute;inset:0;background:var(--soft);font-family:var(--font)}
+.lagen{position:absolute;z-index:500;right:12px;top:12px;display:flex;background:#fff;border-radius:9px;padding:3px;box-shadow:0 1px 5px rgb(19 26 43/.28);border:0;margin:0}
+.lagen label{padding:5px 11px;border-radius:7px;cursor:pointer;font-size:.88rem;font-weight:550;color:#566178}
+.lagen input{position:absolute;opacity:0;pointer-events:none}
+.lagen label:has(input:checked){background:#131a2b;color:#fff}
+.lagen label:has(input:focus-visible){outline:2px solid #3535d6;outline-offset:1px}
+.legenda{position:absolute;z-index:500;left:12px;bottom:26px;background:#fff;color:#131a2b;border-radius:9px;padding:8px 11px;box-shadow:0 1px 5px rgb(19 26 43/.28);font-size:.82rem;display:flex;flex-direction:column;gap:3px}
+.legenda span{display:flex;align-items:center;gap:7px}
+.legenda .gz{width:11px;height:11px;border:2px solid #b5179e;background:rgb(181 23 158/.3);border-radius:2px;display:inline-block}
+.legenda.lucht .gz{border-color:#c9a800;background:rgb(255 230 0/.45)}
+.legenda .alleen-erf{display:none}
+.legenda.erf .alleen-erf{display:flex}
+.legenda .rm{width:10px;height:10px;border-radius:50%;background:#1d3fbf;border:1.5px solid #fff;box-shadow:0 0 0 1px #1d3fbf;display:inline-block}
+.legenda .ar{width:11px;height:11px;border:2px dashed #b45309;background:rgb(180 83 9/.2);border-radius:2px;display:inline-block}
+.legenda .we{width:11px;height:11px;border:2px dashed #0b7a3b;background:rgb(11 122 59/.12);border-radius:2px;display:inline-block}
+.erf{margin-top:6px;display:flex;flex-direction:column;gap:4px}
+.erf:empty{display:none}
+.erf ul{margin-top:8px}
+.erf li{font-size:.92rem}
+.gzlabel{background:#fff;color:#131a2b;border:1.5px solid #b5179e;border-radius:5px;padding:1px 7px;font:650 12px var(--font);box-shadow:none}
+.gzlabel::before{display:none}
+.kaartfout{position:absolute;z-index:600;inset:auto 12px 12px 12px;background:var(--panel);padding:12px;border-radius:9px;box-shadow:0 1px 5px rgb(19 26 43/.28)}
+.leaflet-container a{color:#3535d6}
+
+dialog{border:0;border-radius:14px;padding:0;background:var(--panel);color:var(--ink);width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:0 12px 44px rgb(19 26 43/.4)}
+dialog::backdrop{background:rgb(19 26 43/.55)}
+.dlg{padding:20px 22px 24px;display:flex;flex-direction:column;gap:16px}
+.dlg header{display:flex;justify-content:space-between;align-items:start;gap:12px}
+.dlg h2{font-size:1.3rem;font-weight:800;letter-spacing:-.015em}
+.dlg h3{font-size:1rem;font-weight:750;margin-bottom:6px}
+.dlg ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
+.dlg p,.dlg li{max-width:68ch}
+.dlg textarea{width:100%;min-height:130px;border:1.5px solid var(--line);border-radius:var(--r);background:var(--soft);padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:.9rem}
+.dlg .rij{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dlg code{background:var(--soft);padding:1px 5px;border-radius:4px}
+
+@media (max-width:900px){
+  html,body{height:auto}
+  .app{display:block;height:auto}
+  .kaartvak{height:56vh;min-height:320px}
+  .zij{border-right:0;border-top:1px solid var(--line)}
+  .rol{overflow:visible}
+  .dkop{position:static}
+  .top p{flex-basis:100%;order:3}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;scroll-behavior:auto !important}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header style="display:flex;flex-direction:column;gap:8px">
-    <h1>Gezichten en omgevingsvisies in Nederland</h1>
-    <p class="lead">In welke gemeenten met een <b>rijksbeschermd stads- of dorpsgezicht</b> loopt nu een omgevingsvisietraject, en waar is de visie net vastgesteld? 472 gezichten in 189 gemeenten. Peildatum 15 december 2026.</p>
+<a class="skip" href="#zoek">Naar zoeken en de lijst met gemeenten</a>
+<div class="app">
+  <header class="top">
+    <h1>Gezichten en omgevingsvisies</h1>
+    <p>472 rijksbeschermde gezichten in 189 gemeenten, heel Nederland. Peildatum 18 december 2026.</p>
+    <button type="button" class="btn" id="open-eigen">Eigen status invullen</button>
+    <button type="button" class="btn" id="open-over">Over de gegevens</button>
   </header>
 
-  <div class="filters" id="filters" role="group" aria-label="Filter op status"></div>
-
-  <div class="tools">
-    <input type="search" id="zoek" placeholder="Zoek gemeente of gezicht" aria-label="Zoek gemeente of gezicht">
-    <select id="prov" aria-label="Provincie"></select>
-    <label class="chk"><input type="checkbox" id="alleenont"> Alleen met ontwikkelgebied bij een gezicht</label>
-    <button type="button" class="btn" id="kopieer">Kopieer overzicht als CSV</button>
-    <span class="sub" id="telling" aria-live="polite"></span>
-  </div>
-
-  <div class="main">
-    <div class="panel kaartpaneel">
-      <div id="map" role="application" aria-label="Kaart van gemeenten, gekleurd naar status van de omgevingsvisie, met de rijksbeschermde gezichten"></div>
-      <div class="lagen">
-        <fieldset aria-label="Achtergrond">
-          <label><input type="radio" name="laag" value="grijs" checked> Kaart</label>
-          <label><input type="radio" name="laag" value="kleur"> Kaart in kleur</label>
-          <label><input type="radio" name="laag" value="lucht"> Luchtfoto</label>
-        </fieldset>
-        <span class="leg"><i></i> rijksbeschermd gezicht</span>
-        <span class="leg">Ongekleurd: gemeente zonder gezicht</span>
+  <aside class="zij" aria-label="Gemeenten">
+    <div id="lijst-vak" style="display:contents">
+      <h2 class="vh">Gemeenten zoeken en filteren</h2>
+      <div class="zoekvak">
+        <div class="zoek">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <label class="vh" for="zoek">Zoek een gemeente of gezicht</label>
+          <input type="search" id="zoek" placeholder="Zoek een gemeente of gezicht" autocomplete="off">
+        </div>
+        <div class="balk" id="balk" aria-hidden="true"></div>
+        <ul class="stand" id="filters" aria-label="Filter op status van de omgevingsvisie"></ul>
+        <div class="opties">
+          <label class="vh" for="prov">Provincie</label>
+          <select id="prov"></select>
+          <label class="vh" for="sorteer">Sorteren</label>
+          <select id="sorteer">
+            <option value="status">Sorteer op status</option>
+            <option value="naam">Sorteer op naam</option>
+            <option value="datum">Sorteer op laatste stap</option>
+          </select>
+          <label><input type="checkbox" id="alleenont"> Met ontwikkelgebied bij een gezicht</label>
+        </div>
       </div>
+      <div class="teller"><span id="telling" aria-live="polite"></span><button type="button" class="link" id="kopieer">Kopieer als CSV</button></div>
+      <div class="rol"><ul class="lijst" id="rows"></ul></div>
     </div>
-    <div class="panel" id="zij">
-      <div class="tablebox" id="lijst-vak">
-        <table>
-          <thead><tr><th>Gemeente</th><th>Gezichten</th><th>Status omgevingsvisie</th><th>Laatste stap</th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
-      </div>
-      <div class="terug" id="terug" hidden><button type="button" class="btn" id="naarlijst">&larr; Terug naar de lijst</button><span class="sub" id="terugtekst"></span></div>
-      <div id="detail" aria-live="polite" hidden></div>
-    </div>
-  </div>
+    <div class="rol" id="detail-vak" hidden><div class="detail" id="detail" aria-live="polite"></div></div>
+  </aside>
 
-  <details class="panel" id="eigen">
-    <summary>Eigen status invullen</summary>
-    <div class="own">
-      <p class="note">Weet je meer dan de bronnen, bijvoorbeeld dat de raad al heeft besloten? Plak dan een lijst met één gemeente per regel: <code>gemeente;status;datum</code>. Gebruik als status vastgesteld, ontwerp, voorbereiding of geen. De datum (jjjj-mm-dd) mag ontbreken. Kopiëren uit Excel werkt ook. Wat je invult, gaat voor op de automatische status en blijft alleen in deze browser staan.</p>
-      <textarea id="lijst" aria-label="Statuslijst" placeholder="Hof van Twente;vastgesteld;2026-11-24"></textarea>
-      <div class="tools"><button type="button" class="btn" id="verwerk">Lijst verwerken</button><button type="button" class="btn" id="wis">Wis mijn invoer</button><span class="sub" id="eigenmelding" aria-live="polite"></span></div>
-    </div>
-  </details>
-
-  <section class="panel method">
-    <div>
-      <h3>Bronnen</h3>
-      <ul>
-        <li>Gezichten: linked data van de RCE, 472 beschermde gezichten met begrenzing; 472 liggen in dit gebied.</li>
-        <li>Achtergrondkaart en luchtfoto: BRT Achtergrondkaart van het Kadaster en de landelijke luchtfoto van Beeldmateriaal Nederland, beide via PDOK.</li>
-        <li>Gemeentegrenzen: Bestuurlijke Gebieden van het Kadaster (PDOK). Een gezicht hoort bij een gemeente als minstens 2% van het oppervlak daar ligt.</li>
-        <li>Bekendmakingen in Gemeenteblad en Staatscourant met omgevingsvisie in de titel, via officielebekendmakingen.nl.</li>
-        <li>DSO: geldende omgevingsvisies en ontwerpen van de gemeente, met de gebieden waaraan de tekst hangt. Een gebied telt mee als het een gezicht overlapt of er binnen 500 m van ligt.</li>
-        <li>Ruimtelijke Plannen: structuurvisies en omgevingsvisies van voor de Omgevingswet.</li>
-        <li>Handmatige signalen uit gemeentesites en raadsstukken, met bron. Die staan in <a href="data/handmatige_signalen.csv">handmatige_signalen.csv</a>.</li>
-        <li>Alle tabellen: <a href="data/gemeenten.csv">gemeenten</a>, <a href="data/bekendmakingen.csv">bekendmakingen</a>, <a href="data/visiegebieden_bij_gezichten.csv">gebieden bij gezichten</a>, <a href="data/gezichten.geojson">gezichten (GeoJSON)</a>.</li>
-      </ul>
-    </div>
-    <div>
-      <h3>Hoe de status is bepaald</h3>
-      <ul>
-        <li>In procedure: er is een ontwerp (bekendmaking of DSO) of een voorbereidende stap, zoals een notitie reikwijdte en detailniveau, van na de laatste vaststelling.</li>
-        <li>Recent vastgesteld: de visie is vastgesteld na 15 december 2024.</li>
-        <li>Eerder vastgesteld: vaststelling daarvoor. Een oudere visie die alleen is overgezet naar het DSO houdt haar oude datum.</li>
-        <li>Een handmatig signaal met status en datum gaat voor als het nieuwer is dan de laatste officiële stap.</li>
-      </ul>
-      <h3 style="margin-top:16px">Landelijke stand ter vergelijking</h3>
-      <p class="sub" id="landelijk"></p>
-    </div>
-    <div>
-      <h3>Beperkingen</h3>
-      <ul>
-        <li>Bij bekendmakingen is ontwerp of vaststelling afgeleid uit titel, proceduretype of tekst. Een ontwerp voor een wijziging of deelvisie telt even zwaar als een nieuwe visie.</li>
-        <li>Trajecten zonder bekendmaking, zoals participatie of raadsbespreking, zijn alleen zichtbaar als er een handmatig signaal voor is. Tussen raadsbesluit en publicatie zitten vaak weken.</li>
-        <li>Geen visie gevonden betekent niet dat er geen visie is. De visie kan een andere naam dragen.</li>
-        <li>De tekst van de visies is niet gelezen. De pagina toont welk gebied bij een gezicht ligt, niet wat de visie er over zegt.</li>
-        <li>Gebieden uit de visie zijn alleen beschikbaar voor visies en ontwerpen in het DSO. Het oranje merk is een trefwoordfilter op de naam.</li>
-      </ul>
-    </div>
-  </section>
+  <main class="kaartvak">
+    <h2 class="vh">Kaart</h2>
+    <div id="map" role="application" aria-label="Kaart van gemeenten, gekleurd naar de status van de omgevingsvisie, met de rijksbeschermde gezichten"></div>
+    <fieldset class="lagen">
+      <legend class="vh">Achtergrond van de kaart</legend>
+      <label><input type="radio" name="laag" value="grijs" checked> Kaart</label>
+      <label><input type="radio" name="laag" value="kleur"> Kleur</label>
+      <label><input type="radio" name="laag" value="lucht"> Luchtfoto</label>
+    </fieldset>
+    <div class="legenda"><span><i class="gz"></i> Rijksbeschermd gezicht</span><span><i class="vlak" style="border:1px solid #7a8582"></i> Gemeente zonder gezicht</span><span class="alleen-erf"><i class="rm"></i> Rijksmonument</span><span class="alleen-erf"><i class="ar"></i> Archeologisch rijksmonument</span><span class="alleen-erf"><i class="we"></i> Werelderfgoed</span></div>
+    <noscript><p class="kaartfout">Deze pagina heeft JavaScript nodig om de kaart en de lijst te tonen. De gegevens staan ook in <a href="data/gemeenten.csv">gemeenten.csv</a>.</p></noscript>
+  </main>
 </div>
 
+<dialog id="dlg-eigen" aria-labelledby="t-eigen">
+  <div class="dlg">
+    <header><h2 id="t-eigen">Eigen status invullen</h2><button type="button" class="btn" data-sluit>Sluiten</button></header>
+    <p>Weet je meer dan de bronnen, bijvoorbeeld dat de raad al heeft besloten? Plak een lijst met één gemeente per regel: <code>gemeente;status;datum</code>. Gebruik als status vastgesteld, ontwerp, voorbereiding of geen. De datum (jjjj-mm-dd) mag ontbreken. Kopiëren uit Excel werkt ook.</p>
+    <p class="sub">Wat je invult, gaat voor op de automatische status en blijft alleen in deze browser staan.</p>
+    <label class="vh" for="lijst">Statuslijst</label>
+    <textarea id="lijst" placeholder="Hof van Twente;vastgesteld;2026-11-24"></textarea>
+    <div class="rij"><button type="button" class="btn primair" id="verwerk">Lijst verwerken</button><button type="button" class="btn" id="wis">Wis mijn invoer</button><span class="sub" id="eigenmelding" aria-live="polite"></span></div>
+  </div>
+</dialog>
+
+<dialog id="dlg-over" aria-labelledby="t-over">
+  <div class="dlg">
+    <header><h2 id="t-over">Over de gegevens</h2><button type="button" class="btn" data-sluit>Sluiten</button></header>
+    <p>Deze kaart laat zien in welke gemeenten met een rijksbeschermd stads- of dorpsgezicht een omgevingsvisietraject loopt en waar de visie net is vastgesteld. Zo zie je waar het loont om vroeg aan tafel te komen.</p>
+    <section>
+      <h3>Hoe de status is bepaald</h3>
+      <ul>
+        <li>In procedure: er is een ontwerp of een voorbereidende stap, zoals een notitie reikwijdte en detailniveau, van na de laatste vaststelling. Een stap van meer dan drie jaar oud zonder vervolg telt niet meer mee.</li>
+        <li>Recent vastgesteld: de visie is vastgesteld na 18 december 2024.</li>
+        <li>Eerder vastgesteld: vaststelling daarvoor. Een oudere visie die alleen is overgezet naar het DSO houdt haar oude datum.</li>
+        <li>Een handmatig signaal met status gaat voor als het nieuwer is dan de laatste officiële stap, of als de bronnen niets opleveren.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Bronnen</h3>
+      <ul>
+        <li>Gezichten: linked data van de RCE, 472 beschermde gezichten met begrenzing.</li>
+        <li>Gemeentegrenzen: Bestuurlijke Gebieden van het Kadaster. Een gezicht hoort bij een gemeente als minstens 2% van het oppervlak daar ligt.</li>
+        <li>Bekendmakingen van gemeenten in Gemeenteblad en Staatscourant met omgevingsvisie in de titel.</li>
+        <li>DSO: geldende omgevingsvisies en ontwerpen, met de gebieden waaraan de tekst hangt. Een gebied telt mee als het een gezicht overlapt of er binnen 500 m van ligt.</li>
+        <li>Ruimtelijke Plannen: structuurvisies en omgevingsvisies van voor de Omgevingswet.</li>
+        <li>Handmatige signalen uit gemeentesites en raadsstukken, met bron.</li>
+        <li>Erfgoed in de gezichten (achter de knop bij een gemeente): rijksmonumenten, archeologische rijksmonumenten en werelderfgoed uit de dataset erfgoed-sdo van de RCE. Een monument telt mee als het in het vlak van het gezicht ligt. Van werelderfgoed is alleen de kernzone opgenomen.</li>
+        <li>Achtergrondkaart en luchtfoto: Kadaster en Beeldmateriaal Nederland, via PDOK.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Beperkingen</h3>
+      <ul>
+        <li>De status is automatisch afgeleid uit titel, proceduretype of tekst. Een ontwerp voor een wijziging of deelvisie telt even zwaar als een nieuwe visie.</li>
+        <li>Tussen raadsbesluit en publicatie zitten vaak weken. Trajecten zonder bekendmaking zijn alleen zichtbaar als er een handmatig signaal is.</li>
+        <li>Geen visie gevonden betekent niet dat er geen visie is. De visie kan een andere naam dragen.</li>
+        <li>De tekst van de visies is niet gelezen. Je ziet welk gebied bij een gezicht ligt, niet wat de visie er over zegt. De markering van ontwikkelgebieden is een trefwoordfilter op de naam.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Landelijke stand ter vergelijking</h3>
+      <p id="landelijk"></p>
+    </section>
+    <section>
+      <h3>Gegevens downloaden</h3>
+      <ul>
+        <li><a href="data/gemeenten.csv">Gemeenten met status</a> (CSV)</li>
+        <li><a href="data/bekendmakingen.csv">Bekendmakingen</a> (CSV)</li>
+        <li><a href="data/visiegebieden_bij_gezichten.csv">Gebieden uit visies bij gezichten</a> (CSV)</li>
+        <li><a href="data/handmatige_signalen.csv">Handmatige signalen</a> (CSV)</li>
+        <li><a href="data/erfgoed_in_gezichten.csv">Erfgoed per gezicht, aantallen</a> (CSV)</li>
+        <li><a href="data/rijksmonumenten_in_gezichten.csv">Rijksmonumenten in gezichten</a> (CSV)</li>
+        <li><a href="data/gezichten.geojson">Gezichten met begrenzing</a> (GeoJSON)</li>
+      </ul>
+    </section>
+  </div>
+</dialog>
+
+<script src="vendor/leaflet/leaflet.js"></script>
 <script>
-const DATA={"peildatum":"2026-12-15","recent":"2024-12-15","g":[{"naam":"Maasdriel","prov":"Gelderland","code":"GM0263","status":"eerder","last":{"d":"2022-12-02","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Heerewaarden"]},{"naam":"Eijsden-Margraten","prov":"Limburg","code":"GM1903","status":"procedure","last":{"d":"2026-04-10","s":"ontwerp","bron":"DSO"},"later":false,"o":4,"sig":0,"gez":["Eijsden","Gasthuis","Noorbeek / De Wesch","Sint-Geertruid, Moerslag en Bruisterbosch"]},{"naam":"Zwolle","prov":"Overijssel","code":"GM0193","status":"procedure","last":{"d":"2025-10-17","s":"ontwerp","bron":"DSO"},"later":false,"o":23,"sig":1,"gez":["Zwolle"]},{"naam":"Molenlanden","prov":"Zuid-Holland","code":"GM1978","status":"recent","last":{"d":"2025-07-28","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Kinderdijk - Elshout","Nieuwpoort","Noordeloos"]},{"naam":"Voorschoten","prov":"Zuid-Holland","code":"GM0626","status":"recent","last":{"d":"2025-11-29","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Landgoederenzone Wassenaar-Voorschoten-Leidschendam-Voorburg","Voorschoten"]},{"naam":"Bronckhorst","prov":"Gelderland","code":"GM1876","status":"eerder","last":{"d":"2022-03-09","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Bronkhorst","Hummelo","Laag Keppel"]},{"naam":"Assen","prov":"Drenthe","code":"GM0106","status":"recent","last":{"d":"2026-02-26","s":"vastgesteld","bron":"DSO"},"later":false,"o":20,"sig":0,"gez":["Assen (Uitbreiding)","Assen - Brink","Assen - Markt","Assen Verdere Uitbreiding"]},{"naam":"Zaanstad","prov":"Noord-Holland","code":"GM0479","status":"recent","last":{"d":"2025-02-26","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Haaldersbroek","Westzaan","Zaandijk"]},{"naam":"Coevorden","prov":"Drenthe","code":"GM0109","status":"eerder","last":{"d":"2023-11-08","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Aalden","Benneveld","Coevorden - Centrum Noord","Gees"]},{"naam":"Oldambt","prov":"Groningen","code":"GM1895","status":"recent","last":{"d":"2026-01-15","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Nieuw-Beerta","Nieuwe Schans","Oostwold","Oostwold (uitbreiding)"]},{"naam":"Zutphen","prov":"Gelderland","code":"GM0301","status":"recent","last":{"d":"2026-02-20","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Zutphen","Zutphen - Coehoornsingel-Deventerweg"]},{"naam":"Het Hogeland","prov":"Groningen","code":"GM1966","status":"recent","last":{"d":"2026-03-13","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Eenrum","Eenrum Uitbreiding","Onderdendam","Oostum","Wadwerderweg","Warffum","Winsum / Obergum"]},{"naam":"Rheden","prov":"Gelderland","code":"GM0275","status":"recent","last":{"d":"2026-02-23","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Dieren","Laag-Soeren","Villapark Overbeek"]},{"naam":"Leiden","prov":"Zuid-Holland","code":"GM0546","status":"procedure","last":{"d":"2026-03-13","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Leiden","Leiden - Zuidelijke Schil","Oegstgeest - Wilhelminapark en Geesten"]},{"naam":"Dinkelland","prov":"Overijssel","code":"GM1774","status":"recent","last":{"d":"2025-01-20","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Het Stift Weerselo","Ootmarsum"]},{"naam":"Breda","prov":"Noord-Brabant","code":"GM0758","status":"eerder","last":{"d":"2021-11-03","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Breda","Breda (uitbreiding)","Ginneken"]},{"naam":"Wijchen","prov":"Gelderland","code":"GM0296","status":"recent","last":{"d":"2025-05-22","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"o":0,"sig":0,"gez":["Batenburg"]},{"naam":"Hardenberg","prov":"Overijssel","code":"GM0160","status":"eerder","last":{"d":"2021-07-14","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Gramsbergen","Ommerschans-Balkbrug","Oud Avereest-Den Huizen","Rheeze"]},{"naam":"De Fryske Marren","prov":"Fryslân","code":"GM1940","status":"recent","last":{"d":"2025-07-02","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Balk","Langweer","Sloten"]},{"naam":"Sittard-Geleen","prov":"Limburg","code":"GM1883","status":"recent","last":{"d":"2025-05-26","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Sittard"]},{"naam":"Amersfoort","prov":"Utrecht","code":"GM0307","status":"eerder","last":{"d":"2023-12-27","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Amersfoort","Amersfoort - Bergkwartier"]},{"naam":"Oss","prov":"Noord-Brabant","code":"GM0828","status":"recent","last":{"d":"2025-06-26","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Megen","Ravenstein"]},{"naam":"Midden-Delfland","prov":"Zuid-Holland","code":"GM1842","status":"eerder","last":{"d":"2021-11-11","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["'t Woudt","Maasland"]},{"naam":"Goeree-Overflakkee","prov":"Zuid-Holland","code":"GM1924","status":"recent","last":{"d":"2026-02-11","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Goedereede","Middelharnis / Sommelsdijk"]},{"naam":"Woerden","prov":"Utrecht","code":"GM0632","status":"eerder","last":{"d":"2022-06-09","s":"vastgesteld","bron":"DSO"},"later":false,"o":1,"sig":0,"gez":["Kamerik"]},{"naam":"Cranendonck","prov":"Noord-Brabant","code":"GM1706","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Budel-Dorplein"]},{"naam":"Epe","prov":"Gelderland","code":"GM0232","status":"eerder","last":{"d":"2022-03-07","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Gortel"]},{"naam":"Montfoort","prov":"Utrecht","code":"GM0335","status":"eerder","last":{"d":"2021-12-23","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Linschoten"]},{"naam":"Schouwen-Duiveland","prov":"Zeeland","code":"GM1676","status":"procedure","last":{"d":"2018-11-23","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Brouwershaven","Dreischor","Noordgouwe","Zierikzee"]},{"naam":"Bloemendaal","prov":"Noord-Holland","code":"GM0377","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Bloemendaalse Park / Duin en Daal"]},{"naam":"Nieuwegein","prov":"Utrecht","code":"GM0356","status":"eerder","last":{"d":"2021-04-19","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Vreeswijk","Vreeswijk Uitbreiding"]},{"naam":"Beesel","prov":"Limburg","code":"GM0889","status":"procedure","last":{"d":"2026-08-05","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":1,"sig":0,"gez":["Ronkenstein"]},{"naam":"Culemborg","prov":"Gelderland","code":"GM0216","status":"recent","last":{"d":"2024-12-31","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Culemborg"]},{"naam":"Harlingen","prov":"Fryslân","code":"GM0072","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Harlingen","Harlingen Uitbreiding","Kornwerderzand"]},{"naam":"Oegstgeest","prov":"Zuid-Holland","code":"GM0579","status":"eerder","last":{"d":"2023-05-02","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Oegstgeest - Wilhelminapark en Geesten"]},{"naam":"Eersel","prov":"Noord-Brabant","code":"GM0770","status":"procedure","last":{"d":"2025-01-13","s":"voorbereiding","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Eersel"]},{"naam":"Heerenveen","prov":"Fryslân","code":"GM0074","status":"procedure","last":{"d":"2026-03-19","s":"voorbereiding","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Het Oranjewoud","Oldeboorn"]},{"naam":"Tynaarlo","prov":"Drenthe","code":"GM1730","status":"eerder","last":{"d":"2024-04-22","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Dennenoord","Eelde / Paterswolde","Vries","Zuidlaren"]},{"naam":"Ommen","prov":"Overijssel","code":"GM0175","status":"eerder","last":{"d":"2021-12-29","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Beerze","Ommerschans-Balkbrug","Vilsteren"]},{"naam":"Utrecht","prov":"Utrecht","code":"GM0344","status":"procedure","last":{"d":"2026-03-02","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Blauwkapel","Haarzuilens","Utrecht","Utrecht - Zuilen-Elinkwijk","Utrecht-Oost","Zuilen"]},{"naam":"Enkhuizen","prov":"Noord-Holland","code":"GM0388","status":"recent","last":{"d":"2026-03-04","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Enkhuizen"]},{"naam":"De Bilt","prov":"Utrecht","code":"GM0310","status":"eerder","last":{"d":"2024-12-03","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Westbroek"]},{"naam":"Tholen","prov":"Zeeland","code":"GM0716","status":"eerder","last":{"d":"2024-11-21","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Sint Maartensdijk","Tholen"]},{"naam":"Maasgouw","prov":"Limburg","code":"GM1641","status":"eerder","last":{"d":"2022-03-10","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Stevensweert","Thorn","Wessem"]},{"naam":"Hollands Kroon","prov":"Noord-Holland","code":"GM1911","status":"procedure","last":{"d":"2025-11-10","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Kolhorn"]},{"naam":"Eemnes","prov":"Utrecht","code":"GM0317","status":"recent","last":{"d":"2026-04-03","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Eemnes - Buiten"]},{"naam":"Baarn","prov":"Utrecht","code":"GM0308","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Baarn - Het Rode Dorp","Baarn - Prins Hendrikpark e.o.","Lage Vuursche"]},{"naam":"Nissewaard","prov":"Zuid-Holland","code":"GM1930","status":"recent","last":{"d":"2026-10-12","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Abbenbroek","Geervliet","Heenvliet","Zuidland"]},{"naam":"Altena","prov":"Noord-Brabant","code":"GM1959","status":"eerder","last":{"d":"2024-01-22","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Woudrichem"]},{"naam":"Heusden","prov":"Noord-Brabant","code":"GM0797","status":"eerder","last":{"d":"2023-04-05","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Heusden"]},{"naam":"Buren","prov":"Gelderland","code":"GM0214","status":"eerder","last":{"d":"2022-07-20","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Beusichem","Buren","Zoelen"]},{"naam":"Westerveld","prov":"Drenthe","code":"GM1701","status":"eerder","last":{"d":"2022-02-10","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Dwingeloo","Frederiksoord-Wilhelminaoord","Havelte - Dorp","Havelte - Eursinge","Havelte - Kerksituatie","Havelte - Van Helomaweg","Kraloo","Westeinde"]},{"naam":"Oisterwijk","prov":"Noord-Brabant","code":"GM0824","status":"procedure","last":{"d":"2026-12-15","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Oisterwijk","Oisterwijk Uitbreiding"]},{"naam":"Borne","prov":"Overijssel","code":"GM0147","status":"recent","last":{"d":"2026-02-07","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Borne"]},{"naam":"Utrechtse Heuvelrug","prov":"Utrecht","code":"GM1581","status":"eerder","last":{"d":"2023-07-03","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"o":0,"sig":0,"gez":["Amerongen","Rijsenburg","Westelijk deel en rand van historische kern Amerongen"]},{"naam":"Waadhoeke","prov":"Fryslân","code":"GM1949","status":"recent","last":{"d":"2025-12-02","s":"vastgesteld","bron":"DSO"},"later":false,"o":4,"sig":0,"gez":["Achlum","Dronrijp","Franeker","Marssum","Oude en Nieuwe Bildtdijken","Oudebildtzijl"]},{"naam":"Beekdaelen","prov":"Limburg","code":"GM1954","status":"recent","last":{"d":"2025-11-26","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Amstenrade","Amstenrade Uitbreiding","Terstraten"]},{"naam":"Krimpenerwaard","prov":"Zuid-Holland","code":"GM1931","status":"eerder","last":{"d":"2022-12-05","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Haastrecht","Schoonhoven","Vlist","Vlist Uitbreiding (Bonrepas)"]},{"naam":"Veere","prov":"Zeeland","code":"GM0717","status":"eerder","last":{"d":"2023-05-02","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Veere"]},{"naam":"Aa en Hunze","prov":"Drenthe","code":"GM1680","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Anloo","Annerveenschekanaal/Eexterveenschekanaal"]},{"naam":"Ouder-Amstel","prov":"Noord-Holland","code":"GM0437","status":"recent","last":{"d":"2025-05-08","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Ouderkerk aan de Amstel"]},{"naam":"Zwartewaterland","prov":"Overijssel","code":"GM1896","status":"recent","last":{"d":"2026-10-08","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Hasselt"]},{"naam":"Doesburg","prov":"Gelderland","code":"GM0221","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Doesburg"]},{"naam":"Stadskanaal","prov":"Groningen","code":"GM0037","status":"recent","last":{"d":"2026-02-19","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Smeerling"]},{"naam":"Deurne","prov":"Noord-Brabant","code":"GM0762","status":"procedure","last":{"d":"2026-10-05","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Helenaveen"]},{"naam":"Westerwolde","prov":"Groningen","code":"GM1950","status":"recent","last":{"d":"2026-01-01","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Bellingwolde","Bourtange","Oudeschans","Smeerling"]},{"naam":"Amsterdam","prov":"Noord-Holland","code":"GM0363","status":"recent","last":{"d":"2026-02-27","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Amsterdam - Binnen de Singelgracht","Amsterdam - Plan Zuid","Amsterdam-Noord","Durgerdam","Holysloot","Ransdorp","Weesp"]},{"naam":"Nijmegen","prov":"Gelderland","code":"GM0268","status":"procedure","last":{"d":"2026-02-18","s":"voorbereiding","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Nijmegen","Nijmegen - De 19de-eeuwse Stadsuitleg"]},{"naam":"Lopik","prov":"Utrecht","code":"GM0331","status":"recent","last":{"d":"2026-12-10","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Ameide","Jaarsveld"]},{"naam":"Voerendaal","prov":"Limburg","code":"GM0986","status":"recent","last":{"d":"2026-10-14","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Winthagen"]},{"naam":"Landgraaf","prov":"Limburg","code":"GM0882","status":"recent","last":{"d":"2026-03-04","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Heerlen-Landgraaf - Leenhof-Schaesberg","Landgraaf - Lauradorp","Rimburg"]},{"naam":"Noordwijk","prov":"Zuid-Holland","code":"GM0575","status":"recent","last":{"d":"2026-07-17","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Noordwijk - Binnen"]},{"naam":"Ooststellingwerf","prov":"Fryslân","code":"GM0085","status":"eerder","last":{"d":"2021-11-23","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"o":0,"sig":0,"gez":["Oldeberkoop","Ravenswoud"]},{"naam":"Meppel","prov":"Drenthe","code":"GM0119","status":"recent","last":{"d":"2025-05-23","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Meppel - Oud-Zuid"]},{"naam":"Laren","prov":"Noord-Holland","code":"GM0417","status":"recent","last":{"d":"2026-04-03","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Laren - Brink"]},{"naam":"Súdwest-Fryslân","prov":"Fryslân","code":"GM1900","status":"eerder","last":{"d":"2021-05-06","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Bolsward","Cornwerd","Heeg","Hindeloopen","IJlst","Kimswerd","Kornwerderzand","Lutkewierum","Makkum","Nijland","Oosterend (Fryslân)","Piaam","Pingjum","Poppingawier","Rien","Schraard","Sneek","Stationsgebied Sneek","Workum","Woudsend"]},{"naam":"Arnhem","prov":"Gelderland","code":"GM0202","status":"eerder","last":{"d":"2023-12-07","s":"vastgesteld","bron":"DSO"},"later":false,"o":33,"sig":0,"gez":["Arnhem - Geitenkamp","Arnhem - Mussenberg","Arnhem - Patrimoniumbuurt-Vogelwijk","Arnhem - Sonsbeekkwartier-Noord","Arnhem - Sonsbeekpark e.o.","Arnhem - Spijkerkwartier-Boulevardkwartier","Arnhem - Van Verschuerwijk"]},{"naam":"Midden-Drenthe","prov":"Drenthe","code":"GM1731","status":"eerder","last":{"d":"2022-06-02","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"o":0,"sig":0,"gez":["Orvelte"]},{"naam":"Purmerend","prov":"Noord-Holland","code":"GM0439","status":"procedure","last":{"d":"2026-04-28","s":"voorbereiding","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Middenbeemster"]},{"naam":"Blaricum","prov":"Noord-Holland","code":"GM0376","status":"recent","last":{"d":"2026-04-03","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Blaricum"]},{"naam":"Middelburg","prov":"Zeeland","code":"GM0687","status":"eerder","last":{"d":"2024-07-15","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Middelburg","Middelburg - Noordweg"]},{"naam":"Hof van Twente","prov":"Overijssel","code":"GM1735","status":"recent","last":{"d":"2026-11-24","s":"vastgesteld","bron":"handmatig signaal"},"later":false,"o":0,"sig":1,"gez":["Den Haller","Stokkum"]},{"naam":"Groningen","prov":"Groningen","code":"GM0014","status":"procedure","last":{"d":"2026-09-02","s":"voorbereiding","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Groningen","Groningen - Bloemenbuurt","Groningen - Korrewegwijk","Groningen - Oosterpoort Oost","Groningen - Petrus Campersingel","Groningen - Schildersbuurt","Groningen - Verlengde Hereweg","Groningen - Zuiderpark","Lellens","Rijksstraatweg Haren"]},{"naam":"Boxtel","prov":"Noord-Brabant","code":"GM0757","status":"recent","last":{"d":"2025-03-13","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Liempde"]},{"naam":"Vlieland","prov":"Fryslân","code":"GM0096","status":"eerder","last":{"d":"2024-05-07","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Oost-Vlieland"]},{"naam":"Gooise Meren","prov":"Noord-Holland","code":"GM1942","status":"eerder","last":{"d":"2023-11-15","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Bussum - Brediuskwartier","Bussum - Het Spiegel","Muiden","Naarden"]},{"naam":"Kampen","prov":"Overijssel","code":"GM0166","status":"recent","last":{"d":"2025-10-29","s":"vastgesteld","bron":"DSO"},"later":false,"o":1,"sig":0,"gez":["Kampen"]},{"naam":"Lochem","prov":"Gelderland","code":"GM0262","status":"eerder","last":{"d":"2024-09-13","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Berkeloord"]},{"naam":"De Ronde Venen","prov":"Utrecht","code":"GM0736","status":"recent","last":{"d":"2026-03-04","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Abcoude","Baambrugge","Loenersloot"]},{"naam":"Drimmelen","prov":"Noord-Brabant","code":"GM1719","status":"eerder","last":{"d":"2021-12-01","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Drimmelen","Hooge Zwaluwe","Lage Zwaluwe"]},{"naam":"Brunssum","prov":"Limburg","code":"GM0899","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Mijnkoloniën Brunssum"]},{"naam":"Valkenburg aan de Geul","prov":"Limburg","code":"GM0994","status":"eerder","last":{"d":"2024-10-10","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Oud Valkenburg","Sint Gerlach","Valkenburg"]},{"naam":"Zeist","prov":"Utrecht","code":"GM0355","status":"eerder","last":{"d":"2023-05-23","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"o":0,"sig":0,"gez":["Zeist","Zeist - Wilhelminapark"]},{"naam":"Waalre","prov":"Noord-Brabant","code":"GM0866","status":"eerder","last":{"d":"2022-02-24","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Loon"]},{"naam":"Vaals","prov":"Limburg","code":"GM0981","status":"procedure","last":{"d":"2026-04-10","s":"ontwerp","bron":"DSO"},"later":false,"o":6,"sig":0,"gez":["Camerig-Cottessen","Lemiers","Mamelis","Raren","Vaals","Vaals Uitbreiding"]},{"naam":"Bunschoten","prov":"Utrecht","code":"GM0313","status":"eerder","last":{"d":"2023-11-22","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Havengebied Spakenburg"]},{"naam":"Berg en Dal","prov":"Gelderland","code":"GM1945","status":"recent","last":{"d":"2025-07-08","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Ubbergen"]},{"naam":"Elburg","prov":"Gelderland","code":"GM0230","status":"recent","last":{"d":"2026-01-13","s":"vastgesteld","bron":"DSO"},"later":false,"o":3,"sig":0,"gez":["Elburg"]},{"naam":"Horst aan de Maas","prov":"Limburg","code":"GM1507","status":"recent","last":{"d":"2026-01-15","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Griendtsveen"]},{"naam":"Dordrecht","prov":"Zuid-Holland","code":"GM0505","status":"recent","last":{"d":"2025-11-27","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["19e-eeuwse Schil Dordrecht","Dordrecht"]},{"naam":"Maastricht","prov":"Limburg","code":"GM0935","status":"recent","last":{"d":"2026-04-18","s":"vastgesteld","bron":"DSO"},"later":false,"o":1,"sig":0,"gez":["Maastricht","Maastricht Uitbreiding"]},{"naam":"Land van Cuijk","prov":"Noord-Brabant","code":"GM1982","status":"procedure","last":{"d":"2025-10-30","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Grave"]},{"naam":"Someren","prov":"Noord-Brabant","code":"GM0847","status":"eerder","last":{"d":"2024-07-25","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Boomen"]},{"naam":"Urk","prov":"Flevoland","code":"GM0184","status":"eerder","last":{"d":"2022-02-03","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Urk"]},{"naam":"Gorinchem","prov":"Zuid-Holland","code":"GM0512","status":"eerder","last":{"d":"2024-01-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Gorinchem"]},{"naam":"Ameland","prov":"Fryslân","code":"GM0060","status":"procedure","last":{"d":"2026-10-08","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Ballum","Hollum","Nes"]},{"naam":"Wijk bij Duurstede","prov":"Utrecht","code":"GM0352","status":"recent","last":{"d":"2026-08-31","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Cothen","Nederlangbroek","Wijk bij Duurstede"]},{"naam":"Wijdemeren","prov":"Noord-Holland","code":"GM1696","status":"eerder","last":{"d":"2022-02-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["'s-Graveland","Nigtevecht"]},{"naam":"Deventer","prov":"Overijssel","code":"GM0150","status":"procedure","last":{"d":"2026-01-19","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":1,"gez":["Deventer"]},{"naam":"Voorne aan Zee","prov":"Zuid-Holland","code":"GM1992","status":"recent","last":{"d":"2025-07-30","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Brielle","Hellevoetsluis","Ontginningen Voornes Duin"]},{"naam":"Noord-Beveland","prov":"Zeeland","code":"GM1695","status":"eerder","last":{"d":"2021-12-29","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Colijnsplaat"]},{"naam":"Hattem","prov":"Gelderland","code":"GM0244","status":"eerder","last":{"d":"2022-03-23","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Hattem"]},{"naam":"Zaltbommel","prov":"Gelderland","code":"GM0297","status":"eerder","last":{"d":"2022-12-01","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Nederhemert - Zuid","Zaltbommel"]},{"naam":"Alkmaar","prov":"Noord-Holland","code":"GM0361","status":"recent","last":{"d":"2026-02-05","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Alkmaar","Alkmaar - Westerhoutkwartier","De Rijp"]},{"naam":"Peel en Maas","prov":"Limburg","code":"GM1894","status":"eerder","last":{"d":"2022-07-08","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Steyl"]},{"naam":"Sluis","prov":"Zeeland","code":"GM1714","status":"procedure","last":{"d":"2026-06-29","s":"ontwerp","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Sint Anna ter Muiden"]},{"naam":"Westerkwartier","prov":"Groningen","code":"GM1969","status":"eerder","last":{"d":"2022-03-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["De Gast","Ezinge","Garnwerd","Niehove","Oostum","Saaksum"]},{"naam":"Best","prov":"Noord-Brabant","code":"GM0753","status":"eerder","last":{"d":"2023-06-27","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Batadorp"]},{"naam":"Oirschot","prov":"Noord-Brabant","code":"GM0823","status":"eerder","last":{"d":"2018-07-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["De Bollen","Oirschot"]},{"naam":"Vijfheerenlanden","prov":"Utrecht","code":"GM1961","status":"eerder","last":{"d":"2024-03-21","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Ameide","Oosterwijk","Vianen"]},{"naam":"Heerlen","prov":"Limburg","code":"GM0917","status":"recent","last":{"d":"2025-12-04","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Heerlen - Beersdal","Heerlen - Eikenderveld","Heerlen - Maria Christinawijk","Heerlen - Molenberg","Heerlen - Tempsplein e.o.","Heerlen-Landgraaf - Leenhof-Schaesberg"]},{"naam":"Ermelo","prov":"Gelderland","code":"GM0233","status":"eerder","last":{"d":"2022-02-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":1,"gez":["Landgoed Groevenbeek","Staverden"]},{"naam":"Vlaardingen","prov":"Zuid-Holland","code":"GM0622","status":"recent","last":{"d":"2025-07-03","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Vlaardingen"]},{"naam":"Soest","prov":"Utrecht","code":"GM0342","status":"eerder","last":{"d":"2021-12-29","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Soest"]},{"naam":"Hilvarenbeek","prov":"Noord-Brabant","code":"GM0798","status":"recent","last":{"d":"2025-11-18","s":"vastgesteld","bron":"DSO"},"later":false,"o":1,"sig":0,"gez":["Hilvarenbeek"]},{"naam":"Berkelland","prov":"Gelderland","code":"GM1859","status":"eerder","last":{"d":"2024-06-12","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Gelselaar","Mallemse Molen"]},{"naam":"Medemblik","prov":"Noord-Holland","code":"GM0420","status":"procedure","last":{"d":"2026-05-21","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Medemblik - Haven","Medemblik - Kerksituatie","Twisk","Twisk Uitbreiding"]},{"naam":"Teylingen","prov":"Zuid-Holland","code":"GM1525","status":"recent","last":{"d":"2025-02-20","s":"vastgesteld","bron":"DSO"},"later":false,"o":1,"sig":0,"gez":["Warmond"]},{"naam":"Eemsdelta","prov":"Groningen","code":"GM1979","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Appingedam","Appingedam Uitbreiding","Huizinge","Loppersum","Loppersum (Uitbreiding)","Marsum","Middelstum","Middelstum (Uitbreiding)","Spijk","Stedum","Termunterzijl","Uitwierde","Westeremden"]},{"naam":"Venlo","prov":"Limburg","code":"GM0983","status":"recent","last":{"d":"2025-06-10","s":"vastgesteld","bron":"DSO"},"later":false,"o":2,"sig":0,"gez":["Ronkenstein","Steyl"]},{"naam":"Tilburg","prov":"Noord-Brabant","code":"GM0855","status":"procedure","last":{"d":"2024-04-19","s":"voorbereiding","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Stadskern Tilburg","Tilburg - Wilhelminapark/Goirkestraat"]},{"naam":"De Wolden","prov":"Drenthe","code":"GM1690","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Echten","Kraloo","Ten Arlo"]},{"naam":"Moerdijk","prov":"Noord-Brabant","code":"GM1709","status":"eerder","last":{"d":"2023-12-15","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Willemstad"]},{"naam":"Midden-Groningen","prov":"Groningen","code":"GM1952","status":"eerder","last":{"d":"2023-11-15","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Kiel-Windeweer","Slochteren"]},{"naam":"Harderwijk","prov":"Gelderland","code":"GM0243","status":"recent","last":{"d":"2024-12-16","s":"vastgesteld","bron":"DSO"},"later":false,"o":21,"sig":0,"gez":["Harderwijk"]},{"naam":"Noordenveld","prov":"Drenthe","code":"GM1699","status":"procedure","last":{"d":"2026-09-14","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Veenhuizen","Westervelde en Zuidvelde"]},{"naam":"Nuenen, Gerwen en Nederwetten","prov":"Noord-Brabant","code":"GM0820","status":"eerder","last":{"d":"2021-10-25","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Park-Nuenen"]},{"naam":"Maassluis","prov":"Zuid-Holland","code":"GM0556","status":"recent","last":{"d":"2025-01-23","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Maassluis"]},{"naam":"Hilversum","prov":"Noord-Holland","code":"GM0402","status":"eerder","last":{"d":"2024-06-21","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Hilversum - Noordwestelijk Villagebied","Hilversum - Plan Oost","Hilversum-Zuid"]},{"naam":"Renswoude","prov":"Utrecht","code":"GM0339","status":"eerder","last":{"d":"2018-07-03","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"o":0,"sig":0,"gez":["Renswoude"]},{"naam":"Texel","prov":"Noord-Holland","code":"GM0448","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Den Hoorn","Oosterend (Texel)"]},{"naam":"Aalten","prov":"Gelderland","code":"GM0197","status":"procedure","last":{"d":"2026-10-07","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Aalten","Bredevoort"]},{"naam":"Vlissingen","prov":"Zeeland","code":"GM0718","status":"eerder","last":{"d":"2024-04-19","s":"vastgesteld","bron":"DSO"},"later":false,"o":1,"sig":0,"gez":["Vlissingen"]},{"naam":"Edam-Volendam","prov":"Noord-Holland","code":"GM0385","status":"eerder","last":{"d":"2023-07-27","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Edam"]},{"naam":"Wassenaar","prov":"Zuid-Holland","code":"GM0629","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Landgoederenzone Wassenaar-Voorschoten-Leidschendam-Voorburg","Wassenaar"]},{"naam":"Emmen","prov":"Drenthe","code":"GM0114","status":"procedure","last":{"d":"2025-10-02","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Oosterse Bos","Westenesch","Westerse Bos"]},{"naam":"West Betuwe","prov":"Gelderland","code":"GM1960","status":"eerder","last":{"d":"2022-05-24","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Acquoy","Beesd","Neerijnen / Waardenburg"]},{"naam":"'s-Gravenhage","prov":"Zuid-Holland","code":"GM0518","status":"recent","last":{"d":"2025-10-16","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["'s-Gravenhage - Archipelbuurt / Willemspark II","'s-Gravenhage - Benoordenhout","'s-Gravenhage - Binnenhof e.o.","'s-Gravenhage - Duinoord","'s-Gravenhage - Haagse Bos","'s-Gravenhage - Malieveld e.o.","'s-Gravenhage - Marlot en Reigersbergen","'s-Gravenhage - Sint Jacobskerk e.o.","'s-Gravenhage - Statenkwartier","'s-Gravenhage - Van Stolkpark/Scheveningse Bosjes","'s-Gravenhage - Westbroekpark / Belgisch Park","'s-Gravenhage - Willemspark e.o.","'s-Gravenhage - Zorgvliet","'s-Gravenhage - Zuiderpark","'s-Gravenhage Uitbreiding"]},{"naam":"Apeldoorn","prov":"Gelderland","code":"GM0200","status":"eerder","last":{"d":"2022-03-09","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["De Parken","Hoog Soeren","Radio Kootwijk"]},{"naam":"Staphorst","prov":"Overijssel","code":"GM0180","status":"recent","last":{"d":"2026-03-04","s":"vastgesteld","bron":"DSO"},"later":false,"o":1,"sig":0,"gez":["Staphorst"]},{"naam":"Oudewater","prov":"Utrecht","code":"GM0589","status":"eerder","last":{"d":"2022-07-26","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Oudewater"]},{"naam":"Waterland","prov":"Noord-Holland","code":"GM0852","status":"eerder","last":{"d":"2017-03-23","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Broek in Waterland","Marken","Monnickendam","Zuiderwoude"]},{"naam":"Noardeast-Fryslân","prov":"Fryslân","code":"GM1970","status":"eerder","last":{"d":"2024-07-31","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Birdaard","Dokkum","Ee","Ferwerd","Hallum","Hogebeintum","Holwerd","Janum","Kollum","Metslawier","Moddergat","Veenklooster"]},{"naam":"Roermond","prov":"Limburg","code":"GM0957","status":"recent","last":{"d":"2026-09-29","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Asselt","Roermond"]},{"naam":"Bergen op Zoom","prov":"Noord-Brabant","code":"GM0748","status":"eerder","last":{"d":"2023-09-06","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Bergen op Zoom","Bergen op Zoom - Noordelijk en Zuidelijk Singelgebied"]},{"naam":"Nunspeet","prov":"Gelderland","code":"GM0302","status":"eerder","last":{"d":"2018-12-11","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Staverden"]},{"naam":"Schiedam","prov":"Zuid-Holland","code":"GM0606","status":"recent","last":{"d":"2025-07-31","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Schiedam"]},{"naam":"Steenwijkerland","prov":"Overijssel","code":"GM1708","status":"recent","last":{"d":"2026-04-02","s":"vastgesteld","bron":"DSO"},"later":false,"o":13,"sig":0,"gez":["Blokzijl","Giethoorn","Vollenhove"]},{"naam":"Geertruidenberg","prov":"Noord-Brabant","code":"GM0779","status":"eerder","last":{"d":"2021-06-03","s":"vastgesteld","bron":"DSO"},"later":false,"o":8,"sig":0,"gez":["Geertruidenberg"]},{"naam":"Oosterhout","prov":"Noord-Brabant","code":"GM0826","status":"eerder","last":{"d":"2022-01-17","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Den Hout","Oosterhout","Oosterhout - Heilige Driehoek"]},{"naam":"Gouda","prov":"Zuid-Holland","code":"GM0513","status":"eerder","last":{"d":"2024-05-29","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Gouda"]},{"naam":"Stein","prov":"Limburg","code":"GM0971","status":"eerder","last":{"d":"2022-03-30","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Elsloo","Urmond"]},{"naam":"Kapelle","prov":"Zeeland","code":"GM0678","status":"procedure","last":{"d":"2026-10-16","s":"ontwerp","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Wemeldinge"]},{"naam":"Bergen (NH)","prov":"Noord-Holland","code":"GM0373","status":"eerder","last":{"d":"2023-11-30","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"o":0,"sig":0,"gez":["Bergen","Bergen - Park Meerwijk","Egmond aan den Hoef"]},{"naam":"Borsele","prov":"Zeeland","code":"GM0654","status":"eerder","last":{"d":"2023-10-18","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Borssele","Nisse"]},{"naam":"Geldrop-Mierlo","prov":"Noord-Brabant","code":"GM1771","status":"eerder","last":{"d":"2023-04-06","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Broek","Riel"]},{"naam":"Rotterdam","prov":"Zuid-Holland","code":"GM0599","status":"eerder","last":{"d":"2023-05-30","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Kralingen - Midden","Rotterdam - Blijdorp/Bergpolder","Rotterdam - Delfshaven","Rotterdam - Delfshaven Uitbreiding","Rotterdam - Heemraadssingel-Mathenesserlaan","Rotterdam - Heijplaat","Rotterdam - Noordereiland","Rotterdam - Scheepvaartkwartier","Rotterdam - Tuindorp Vreewijk","Rotterdam - Waterproject"]},{"naam":"IJsselstein","prov":"Utrecht","code":"GM0353","status":"eerder","last":{"d":"2021-11-16","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"o":0,"sig":0,"gez":["IJsselstein"]},{"naam":"'s-Hertogenbosch","prov":"Noord-Brabant","code":"GM0796","status":"recent","last":{"d":"2025-09-18","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["'s-Hertogenbosch","'s-Hertogenbosch - De Muntel","'s-Hertogenbosch Uitbreiding"]},{"naam":"Stichtse Vecht","prov":"Utrecht","code":"GM1904","status":"eerder","last":{"d":"2022-02-18","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Kockengen","Loenen","Loenersloot","Maarssen","Nieuwer-Ter-Aa","Nieuwersluis","Nigtevecht","Vreeland","Zuilen"]},{"naam":"Haarlemmermeer","prov":"Noord-Holland","code":"GM0394","status":"eerder","last":{"d":"2022-04-07","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Spaarndam"]},{"naam":"Bunnik","prov":"Utrecht","code":"GM0312","status":"recent","last":{"d":"2026-02-27","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Werkhoven"]},{"naam":"Zuidplas","prov":"Zuid-Holland","code":"GM1892","status":"eerder","last":{"d":"2022-06-15","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Moordrecht"]},{"naam":"Den Helder","prov":"Noord-Holland","code":"GM0400","status":"eerder","last":{"d":"2023-09-19","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Stelling Den Helder"]},{"naam":"Goes","prov":"Zeeland","code":"GM0664","status":"recent","last":{"d":"2025-12-18","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Goes","Kloetinge","Oostsingel"]},{"naam":"Alblasserdam","prov":"Zuid-Holland","code":"GM0482","status":"eerder","last":{"d":"2024-10-14","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Kinderdijk - Elshout"]},{"naam":"Hengelo (O)","prov":"Overijssel","code":"GM0164","status":"recent","last":{"d":"2025-05-15","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Hengelo - Tuindorp 't Lansink"]},{"naam":"Hulst","prov":"Zeeland","code":"GM0677","status":"recent","last":{"d":"2026-05-12","s":"vastgesteld","bron":"DSO"},"later":false,"o":6,"sig":0,"gez":["Hulst"]},{"naam":"Delft","prov":"Zuid-Holland","code":"GM0503","status":"eerder","last":{"d":"2021-09-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Delft","Delft - Agnetapark","Delft - Nieuwe Plantage","Delft - TU-Noord"]},{"naam":"Amstelveen","prov":"Noord-Holland","code":"GM0362","status":"recent","last":{"d":"2024-12-23","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Ouderkerk aan de Amstel"]},{"naam":"Veendam","prov":"Groningen","code":"GM0047","status":"eerder","last":{"d":"2022-02-21","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":2,"sig":0,"gez":["Oosterdiep","Tusschendiepen"]},{"naam":"Gulpen-Wittem","prov":"Limburg","code":"GM1729","status":"procedure","last":{"d":"2026-04-10","s":"ontwerp","bron":"DSO"},"later":false,"o":4,"sig":0,"gez":["Helle","Plaat - Diependal","Schweiberg / Höfke","Terziet / Kuttingen"]},{"naam":"Leeuwarden","prov":"Fryslân","code":"GM0080","status":"recent","last":{"d":"2026-07-13","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Grouw","Huins","Jelsum","Leeuwarden","Leeuwarden - Hollanderwijk","Leeuwarden - Nieuwe Kanaalgebied","Leeuwarden - Noordersingel/Westersingel","Mantgum","Marssum","Oosterveld Grou","Warga","Warstiens","Weidum"]},{"naam":"Eindhoven","prov":"Noord-Brabant","code":"GM0772","status":"eerder","last":{"d":"2024-12-13","s":"vastgesteld","bron":"DSO"},"later":false,"o":27,"sig":0,"gez":["Eindhoven - Het Witte Dorp","Eindhoven - Philipsdorp","Eindhoven - Villapark Den Elzent","Eindhoven - Villapark Tongelre","Riel"]},{"naam":"Schiermonnikoog","prov":"Fryslân","code":"GM0088","status":"geen","last":null,"later":false,"o":0,"sig":0,"gez":["Oosterburen"]},{"naam":"Velsen","prov":"Noord-Holland","code":"GM0453","status":"recent","last":{"d":"2026-10-14","s":"vastgesteld","bron":"DSO"},"later":false,"o":0,"sig":0,"gez":["Velsen"]},{"naam":"Haarlem","prov":"Noord-Holland","code":"GM0392","status":"eerder","last":{"d":"2022-01-27","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"o":48,"sig":0,"gez":["Haarlem","Haarlem Zuid","Haarlem Zuidwest","Haarlem-Noord","Spaarndam"]},{"naam":"Hoorn","prov":"Noord-Holland","code":"GM0405","status":"eerder","last":{"d":"2022-03-17","s":"vastgesteld","bron":"bekendmaking"},"later":false,"o":0,"sig":0,"gez":["Hoorn","Hoorn Uitbreiding"]},{"naam":"Leidschendam-Voorburg","prov":"Zuid-Holland","code":"GM1916","status":"recent","last":{"d":"2026-05-29","s":"vastgesteld","bron":"DSO"},"later":false,"o":7,"sig":0,"gez":["Landgoederenzone Wassenaar-Voorschoten-Leidschendam-Voorburg","Leidschendam - Sluiscomplex","Voorburg"]}],"landelijk":{"tekst":"Onderzoek in opdracht van IenW telde onder 342 gemeenten 287 vastgestelde visies, 19 ontwerpen, 31 visies in voorbereiding en 5 gemeenten zonder visie.","bron":"https://magazines-ienw.rijksoverheid.nl/actueel/magazines/milieueffectrapportage/2026/04/mer-in-cijfers"}};
+const DATA={"peildatum":"2026-12-18","recent":"2024-12-18","g":[{"naam":"Maasdriel","prov":"Gelderland","code":"GM0263","status":"eerder","last":{"d":"2022-12-02","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Heerewaarden"]},{"naam":"Eijsden-Margraten","prov":"Limburg","code":"GM1903","status":"procedure","last":{"d":"2026-04-10","s":"ontwerp","bron":"DSO"},"later":false,"stil":false,"o":4,"sig":0,"gez":["Eijsden","Gasthuis","Noorbeek / De Wesch","Sint-Geertruid, Moerslag en Bruisterbosch"]},{"naam":"Zwolle","prov":"Overijssel","code":"GM0193","status":"procedure","last":{"d":"2025-10-17","s":"ontwerp","bron":"DSO"},"later":false,"stil":false,"o":23,"sig":1,"gez":["Zwolle"]},{"naam":"Molenlanden","prov":"Zuid-Holland","code":"GM1978","status":"recent","last":{"d":"2025-07-28","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Kinderdijk - Elshout","Nieuwpoort","Noordeloos"]},{"naam":"Voorschoten","prov":"Zuid-Holland","code":"GM0626","status":"recent","last":{"d":"2025-11-29","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Landgoederenzone Wassenaar-Voorschoten-Leidschendam-Voorburg","Voorschoten"]},{"naam":"Bronckhorst","prov":"Gelderland","code":"GM1876","status":"eerder","last":{"d":"2022-03-09","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Bronkhorst","Hummelo","Laag Keppel"]},{"naam":"Assen","prov":"Drenthe","code":"GM0106","status":"recent","last":{"d":"2026-02-26","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":20,"sig":0,"gez":["Assen (Uitbreiding)","Assen - Brink","Assen - Markt","Assen Verdere Uitbreiding"]},{"naam":"Zaanstad","prov":"Noord-Holland","code":"GM0479","status":"recent","last":{"d":"2025-02-26","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Haaldersbroek","Westzaan","Zaandijk"]},{"naam":"Coevorden","prov":"Drenthe","code":"GM0109","status":"eerder","last":{"d":"2023-11-08","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Aalden","Benneveld","Coevorden - Centrum Noord","Gees"]},{"naam":"Oldambt","prov":"Groningen","code":"GM1895","status":"recent","last":{"d":"2026-01-15","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Nieuw-Beerta","Nieuwe Schans","Oostwold","Oostwold (uitbreiding)"]},{"naam":"Zutphen","prov":"Gelderland","code":"GM0301","status":"recent","last":{"d":"2026-02-20","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Zutphen","Zutphen - Coehoornsingel-Deventerweg"]},{"naam":"Het Hogeland","prov":"Groningen","code":"GM1966","status":"recent","last":{"d":"2026-03-13","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Eenrum","Eenrum Uitbreiding","Onderdendam","Oostum","Wadwerderweg","Warffum","Winsum / Obergum"]},{"naam":"Rheden","prov":"Gelderland","code":"GM0275","status":"recent","last":{"d":"2026-02-23","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Dieren","Laag-Soeren","Villapark Overbeek"]},{"naam":"Leiden","prov":"Zuid-Holland","code":"GM0546","status":"procedure","last":{"d":"2026-03-13","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Leiden","Leiden - Zuidelijke Schil","Oegstgeest - Wilhelminapark en Geesten"]},{"naam":"Dinkelland","prov":"Overijssel","code":"GM1774","status":"recent","last":{"d":"2025-01-20","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Het Stift Weerselo","Ootmarsum"]},{"naam":"Breda","prov":"Noord-Brabant","code":"GM0758","status":"eerder","last":{"d":"2021-11-03","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Breda","Breda (uitbreiding)","Ginneken"]},{"naam":"Wijchen","prov":"Gelderland","code":"GM0296","status":"recent","last":{"d":"2025-05-22","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Batenburg"]},{"naam":"Hardenberg","prov":"Overijssel","code":"GM0160","status":"eerder","last":{"d":"2021-07-14","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Gramsbergen","Ommerschans-Balkbrug","Oud Avereest-Den Huizen","Rheeze"]},{"naam":"De Fryske Marren","prov":"Fryslân","code":"GM1940","status":"recent","last":{"d":"2025-07-02","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Balk","Langweer","Sloten"]},{"naam":"Sittard-Geleen","prov":"Limburg","code":"GM1883","status":"recent","last":{"d":"2025-05-26","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Sittard"]},{"naam":"Amersfoort","prov":"Utrecht","code":"GM0307","status":"eerder","last":{"d":"2023-12-27","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Amersfoort","Amersfoort - Bergkwartier"]},{"naam":"Oss","prov":"Noord-Brabant","code":"GM0828","status":"recent","last":{"d":"2025-06-26","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Megen","Ravenstein"]},{"naam":"Midden-Delfland","prov":"Zuid-Holland","code":"GM1842","status":"eerder","last":{"d":"2021-11-11","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["'t Woudt","Maasland"]},{"naam":"Goeree-Overflakkee","prov":"Zuid-Holland","code":"GM1924","status":"recent","last":{"d":"2026-02-11","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Goedereede","Middelharnis / Sommelsdijk"]},{"naam":"Woerden","prov":"Utrecht","code":"GM0632","status":"eerder","last":{"d":"2022-06-09","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":1,"sig":0,"gez":["Kamerik"]},{"naam":"Cranendonck","prov":"Noord-Brabant","code":"GM1706","status":"geen","last":null,"later":false,"stil":false,"o":0,"sig":1,"gez":["Budel-Dorplein"]},{"naam":"Epe","prov":"Gelderland","code":"GM0232","status":"eerder","last":{"d":"2022-03-07","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Gortel"]},{"naam":"Montfoort","prov":"Utrecht","code":"GM0335","status":"eerder","last":{"d":"2021-12-23","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Linschoten"]},{"naam":"Schouwen-Duiveland","prov":"Zeeland","code":"GM1676","status":"geen","last":null,"later":false,"stil":true,"o":0,"sig":1,"gez":["Brouwershaven","Dreischor","Noordgouwe","Zierikzee"]},{"naam":"Bloemendaal","prov":"Noord-Holland","code":"GM0377","status":"procedure","last":{"d":"2025-10-29","s":"voorbereiding","bron":"handmatig signaal"},"later":false,"stil":false,"o":0,"sig":1,"gez":["Bloemendaalse Park / Duin en Daal"]},{"naam":"Nieuwegein","prov":"Utrecht","code":"GM0356","status":"eerder","last":{"d":"2021-04-19","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Vreeswijk","Vreeswijk Uitbreiding"]},{"naam":"Beesel","prov":"Limburg","code":"GM0889","status":"procedure","last":{"d":"2026-08-05","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":1,"sig":0,"gez":["Ronkenstein"]},{"naam":"Culemborg","prov":"Gelderland","code":"GM0216","status":"recent","last":{"d":"2024-12-31","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Culemborg"]},{"naam":"Harlingen","prov":"Fryslân","code":"GM0072","status":"geen","last":null,"later":false,"stil":false,"o":0,"sig":1,"gez":["Harlingen","Harlingen Uitbreiding","Kornwerderzand"]},{"naam":"Oegstgeest","prov":"Zuid-Holland","code":"GM0579","status":"eerder","last":{"d":"2023-05-02","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Oegstgeest - Wilhelminapark en Geesten"]},{"naam":"Eersel","prov":"Noord-Brabant","code":"GM0770","status":"procedure","last":{"d":"2025-01-13","s":"voorbereiding","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Eersel"]},{"naam":"Heerenveen","prov":"Fryslân","code":"GM0074","status":"procedure","last":{"d":"2026-03-19","s":"voorbereiding","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Het Oranjewoud","Oldeboorn"]},{"naam":"Tynaarlo","prov":"Drenthe","code":"GM1730","status":"eerder","last":{"d":"2024-04-22","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Dennenoord","Eelde / Paterswolde","Vries","Zuidlaren"]},{"naam":"Ommen","prov":"Overijssel","code":"GM0175","status":"eerder","last":{"d":"2021-12-29","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Beerze","Ommerschans-Balkbrug","Vilsteren"]},{"naam":"Utrecht","prov":"Utrecht","code":"GM0344","status":"procedure","last":{"d":"2026-03-02","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Blauwkapel","Haarzuilens","Utrecht","Utrecht - Zuilen-Elinkwijk","Utrecht-Oost","Zuilen"]},{"naam":"Enkhuizen","prov":"Noord-Holland","code":"GM0388","status":"recent","last":{"d":"2026-03-04","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Enkhuizen"]},{"naam":"De Bilt","prov":"Utrecht","code":"GM0310","status":"eerder","last":{"d":"2021-10-06","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Westbroek"]},{"naam":"Tholen","prov":"Zeeland","code":"GM0716","status":"eerder","last":{"d":"2024-11-21","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Sint Maartensdijk","Tholen"]},{"naam":"Maasgouw","prov":"Limburg","code":"GM1641","status":"eerder","last":{"d":"2022-03-10","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Stevensweert","Thorn","Wessem"]},{"naam":"Hollands Kroon","prov":"Noord-Holland","code":"GM1911","status":"recent","last":{"d":"2026-02-19","s":"vastgesteld","bron":"handmatig signaal"},"later":false,"stil":false,"o":0,"sig":1,"gez":["Kolhorn"]},{"naam":"Eemnes","prov":"Utrecht","code":"GM0317","status":"recent","last":{"d":"2026-04-03","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Eemnes - Buiten"]},{"naam":"Baarn","prov":"Utrecht","code":"GM0308","status":"geen","last":null,"later":false,"stil":false,"o":0,"sig":1,"gez":["Baarn - Het Rode Dorp","Baarn - Prins Hendrikpark e.o.","Lage Vuursche"]},{"naam":"Nissewaard","prov":"Zuid-Holland","code":"GM1930","status":"recent","last":{"d":"2026-10-12","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Abbenbroek","Geervliet","Heenvliet","Zuidland"]},{"naam":"Altena","prov":"Noord-Brabant","code":"GM1959","status":"eerder","last":{"d":"2024-01-22","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Woudrichem"]},{"naam":"Heusden","prov":"Noord-Brabant","code":"GM0797","status":"eerder","last":{"d":"2023-04-05","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Heusden"]},{"naam":"Buren","prov":"Gelderland","code":"GM0214","status":"eerder","last":{"d":"2022-07-20","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Beusichem","Buren","Zoelen"]},{"naam":"Westerveld","prov":"Drenthe","code":"GM1701","status":"eerder","last":{"d":"2022-02-10","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Dwingeloo","Frederiksoord-Wilhelminaoord","Havelte - Dorp","Havelte - Eursinge","Havelte - Kerksituatie","Havelte - Van Helomaweg","Kraloo","Westeinde"]},{"naam":"Oisterwijk","prov":"Noord-Brabant","code":"GM0824","status":"procedure","last":{"d":"2026-12-15","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Oisterwijk","Oisterwijk Uitbreiding"]},{"naam":"Borne","prov":"Overijssel","code":"GM0147","status":"recent","last":{"d":"2026-02-07","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Borne"]},{"naam":"Utrechtse Heuvelrug","prov":"Utrecht","code":"GM1581","status":"eerder","last":{"d":"2023-07-03","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Amerongen","Rijsenburg","Westelijk deel en rand van historische kern Amerongen"]},{"naam":"Waadhoeke","prov":"Fryslân","code":"GM1949","status":"recent","last":{"d":"2025-12-02","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":4,"sig":0,"gez":["Achlum","Dronrijp","Franeker","Marssum","Oude en Nieuwe Bildtdijken","Oudebildtzijl"]},{"naam":"Beekdaelen","prov":"Limburg","code":"GM1954","status":"recent","last":{"d":"2025-11-26","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Amstenrade","Amstenrade Uitbreiding","Terstraten"]},{"naam":"Krimpenerwaard","prov":"Zuid-Holland","code":"GM1931","status":"eerder","last":{"d":"2022-12-05","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":1,"gez":["Haastrecht","Schoonhoven","Vlist","Vlist Uitbreiding (Bonrepas)"]},{"naam":"Veere","prov":"Zeeland","code":"GM0717","status":"eerder","last":{"d":"2023-05-02","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Veere"]},{"naam":"Aa en Hunze","prov":"Drenthe","code":"GM1680","status":"procedure","last":{"d":"","s":"voorbereiding","bron":"handmatig signaal"},"later":false,"stil":false,"o":0,"sig":1,"gez":["Anloo","Annerveenschekanaal/Eexterveenschekanaal"]},{"naam":"Ouder-Amstel","prov":"Noord-Holland","code":"GM0437","status":"recent","last":{"d":"2025-05-08","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Ouderkerk aan de Amstel"]},{"naam":"Zwartewaterland","prov":"Overijssel","code":"GM1896","status":"recent","last":{"d":"2026-10-08","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Hasselt"]},{"naam":"Doesburg","prov":"Gelderland","code":"GM0221","status":"geen","last":null,"later":false,"stil":false,"o":0,"sig":1,"gez":["Doesburg"]},{"naam":"Stadskanaal","prov":"Groningen","code":"GM0037","status":"recent","last":{"d":"2026-02-19","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Smeerling"]},{"naam":"Deurne","prov":"Noord-Brabant","code":"GM0762","status":"procedure","last":{"d":"2026-10-05","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Helenaveen"]},{"naam":"Westerwolde","prov":"Groningen","code":"GM1950","status":"recent","last":{"d":"2026-01-01","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Bellingwolde","Bourtange","Oudeschans","Smeerling"]},{"naam":"Amsterdam","prov":"Noord-Holland","code":"GM0363","status":"recent","last":{"d":"2026-02-27","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Amsterdam - Binnen de Singelgracht","Amsterdam - Plan Zuid","Amsterdam-Noord","Durgerdam","Holysloot","Ransdorp","Weesp"]},{"naam":"Nijmegen","prov":"Gelderland","code":"GM0268","status":"procedure","last":{"d":"2026-02-18","s":"voorbereiding","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Nijmegen","Nijmegen - De 19de-eeuwse Stadsuitleg"]},{"naam":"Lopik","prov":"Utrecht","code":"GM0331","status":"recent","last":{"d":"2026-12-10","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Ameide","Jaarsveld"]},{"naam":"Voerendaal","prov":"Limburg","code":"GM0986","status":"recent","last":{"d":"2026-10-14","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Winthagen"]},{"naam":"Landgraaf","prov":"Limburg","code":"GM0882","status":"recent","last":{"d":"2026-03-04","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Heerlen-Landgraaf - Leenhof-Schaesberg","Landgraaf - Lauradorp","Rimburg"]},{"naam":"Noordwijk","prov":"Zuid-Holland","code":"GM0575","status":"recent","last":{"d":"2026-07-17","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Noordwijk - Binnen"]},{"naam":"Ooststellingwerf","prov":"Fryslân","code":"GM0085","status":"eerder","last":{"d":"2021-11-23","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Oldeberkoop","Ravenswoud"]},{"naam":"Meppel","prov":"Drenthe","code":"GM0119","status":"recent","last":{"d":"2025-05-23","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Meppel - Oud-Zuid"]},{"naam":"Laren","prov":"Noord-Holland","code":"GM0417","status":"recent","last":{"d":"2026-04-03","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Laren - Brink"]},{"naam":"Súdwest-Fryslân","prov":"Fryslân","code":"GM1900","status":"eerder","last":{"d":"2021-05-06","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Bolsward","Cornwerd","Heeg","Hindeloopen","IJlst","Kimswerd","Kornwerderzand","Lutkewierum","Makkum","Nijland","Oosterend (Fryslân)","Piaam","Pingjum","Poppingawier","Rien","Schraard","Sneek","Stationsgebied Sneek","Workum","Woudsend"]},{"naam":"Arnhem","prov":"Gelderland","code":"GM0202","status":"eerder","last":{"d":"2023-12-07","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":33,"sig":0,"gez":["Arnhem - Geitenkamp","Arnhem - Mussenberg","Arnhem - Patrimoniumbuurt-Vogelwijk","Arnhem - Sonsbeekkwartier-Noord","Arnhem - Sonsbeekpark e.o.","Arnhem - Spijkerkwartier-Boulevardkwartier","Arnhem - Van Verschuerwijk"]},{"naam":"Midden-Drenthe","prov":"Drenthe","code":"GM1731","status":"eerder","last":{"d":"2022-06-02","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Orvelte"]},{"naam":"Purmerend","prov":"Noord-Holland","code":"GM0439","status":"procedure","last":{"d":"2026-04-28","s":"voorbereiding","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Middenbeemster"]},{"naam":"Blaricum","prov":"Noord-Holland","code":"GM0376","status":"recent","last":{"d":"2026-04-03","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Blaricum"]},{"naam":"Middelburg","prov":"Zeeland","code":"GM0687","status":"eerder","last":{"d":"2024-07-15","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Middelburg","Middelburg - Noordweg"]},{"naam":"Hof van Twente","prov":"Overijssel","code":"GM1735","status":"recent","last":{"d":"2026-11-24","s":"vastgesteld","bron":"handmatig signaal"},"later":false,"stil":false,"o":0,"sig":1,"gez":["Den Haller","Stokkum"]},{"naam":"Groningen","prov":"Groningen","code":"GM0014","status":"procedure","last":{"d":"2026-09-02","s":"voorbereiding","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Groningen","Groningen - Bloemenbuurt","Groningen - Korrewegwijk","Groningen - Oosterpoort Oost","Groningen - Petrus Campersingel","Groningen - Schildersbuurt","Groningen - Verlengde Hereweg","Groningen - Zuiderpark","Lellens","Rijksstraatweg Haren"]},{"naam":"Boxtel","prov":"Noord-Brabant","code":"GM0757","status":"recent","last":{"d":"2025-03-13","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Liempde"]},{"naam":"Vlieland","prov":"Fryslân","code":"GM0096","status":"eerder","last":{"d":"2024-05-07","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Oost-Vlieland"]},{"naam":"Gooise Meren","prov":"Noord-Holland","code":"GM1942","status":"eerder","last":{"d":"2023-11-15","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Bussum - Brediuskwartier","Bussum - Het Spiegel","Muiden","Naarden"]},{"naam":"Kampen","prov":"Overijssel","code":"GM0166","status":"recent","last":{"d":"2025-10-29","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":1,"sig":0,"gez":["Kampen"]},{"naam":"Lochem","prov":"Gelderland","code":"GM0262","status":"eerder","last":{"d":"2024-09-13","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Berkeloord"]},{"naam":"De Ronde Venen","prov":"Utrecht","code":"GM0736","status":"recent","last":{"d":"2026-03-04","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Abcoude","Baambrugge","Loenersloot"]},{"naam":"Drimmelen","prov":"Noord-Brabant","code":"GM1719","status":"eerder","last":{"d":"2021-12-01","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Drimmelen","Hooge Zwaluwe","Lage Zwaluwe"]},{"naam":"Brunssum","prov":"Limburg","code":"GM0899","status":"geen","last":null,"later":false,"stil":false,"o":0,"sig":1,"gez":["Mijnkoloniën Brunssum"]},{"naam":"Valkenburg aan de Geul","prov":"Limburg","code":"GM0994","status":"eerder","last":{"d":"2024-10-10","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Oud Valkenburg","Sint Gerlach","Valkenburg"]},{"naam":"Zeist","prov":"Utrecht","code":"GM0355","status":"eerder","last":{"d":"2023-05-23","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Zeist","Zeist - Wilhelminapark"]},{"naam":"Waalre","prov":"Noord-Brabant","code":"GM0866","status":"eerder","last":{"d":"2022-02-24","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Loon"]},{"naam":"Vaals","prov":"Limburg","code":"GM0981","status":"procedure","last":{"d":"2026-04-10","s":"ontwerp","bron":"DSO"},"later":false,"stil":false,"o":6,"sig":0,"gez":["Camerig-Cottessen","Lemiers","Mamelis","Raren","Vaals","Vaals Uitbreiding"]},{"naam":"Bunschoten","prov":"Utrecht","code":"GM0313","status":"eerder","last":{"d":"2023-11-22","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Havengebied Spakenburg"]},{"naam":"Berg en Dal","prov":"Gelderland","code":"GM1945","status":"recent","last":{"d":"2025-07-08","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Ubbergen"]},{"naam":"Elburg","prov":"Gelderland","code":"GM0230","status":"recent","last":{"d":"2026-01-13","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":3,"sig":0,"gez":["Elburg"]},{"naam":"Horst aan de Maas","prov":"Limburg","code":"GM1507","status":"recent","last":{"d":"2026-01-15","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Griendtsveen"]},{"naam":"Dordrecht","prov":"Zuid-Holland","code":"GM0505","status":"recent","last":{"d":"2025-11-27","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["19e-eeuwse Schil Dordrecht","Dordrecht"]},{"naam":"Maastricht","prov":"Limburg","code":"GM0935","status":"recent","last":{"d":"2026-04-18","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":1,"sig":0,"gez":["Maastricht","Maastricht Uitbreiding"]},{"naam":"Land van Cuijk","prov":"Noord-Brabant","code":"GM1982","status":"procedure","last":{"d":"2025-10-30","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Grave"]},{"naam":"Someren","prov":"Noord-Brabant","code":"GM0847","status":"eerder","last":{"d":"2024-07-25","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Boomen"]},{"naam":"Urk","prov":"Flevoland","code":"GM0184","status":"eerder","last":{"d":"2022-02-03","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Urk"]},{"naam":"Gorinchem","prov":"Zuid-Holland","code":"GM0512","status":"eerder","last":{"d":"2024-01-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Gorinchem"]},{"naam":"Ameland","prov":"Fryslân","code":"GM0060","status":"procedure","last":{"d":"2026-10-08","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Ballum","Hollum","Nes"]},{"naam":"Wijk bij Duurstede","prov":"Utrecht","code":"GM0352","status":"recent","last":{"d":"2026-08-31","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Cothen","Nederlangbroek","Wijk bij Duurstede"]},{"naam":"Wijdemeren","prov":"Noord-Holland","code":"GM1696","status":"eerder","last":{"d":"2022-02-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["'s-Graveland","Nigtevecht"]},{"naam":"Deventer","prov":"Overijssel","code":"GM0150","status":"procedure","last":{"d":"2026-01-19","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":1,"gez":["Deventer"]},{"naam":"Voorne aan Zee","prov":"Zuid-Holland","code":"GM1992","status":"recent","last":{"d":"2025-07-30","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Brielle","Hellevoetsluis","Ontginningen Voornes Duin"]},{"naam":"Noord-Beveland","prov":"Zeeland","code":"GM1695","status":"eerder","last":{"d":"2021-12-29","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Colijnsplaat"]},{"naam":"Hattem","prov":"Gelderland","code":"GM0244","status":"eerder","last":{"d":"2022-03-23","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Hattem"]},{"naam":"Zaltbommel","prov":"Gelderland","code":"GM0297","status":"eerder","last":{"d":"2022-12-01","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Nederhemert - Zuid","Zaltbommel"]},{"naam":"Alkmaar","prov":"Noord-Holland","code":"GM0361","status":"recent","last":{"d":"2026-02-05","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Alkmaar","Alkmaar - Westerhoutkwartier","De Rijp"]},{"naam":"Peel en Maas","prov":"Limburg","code":"GM1894","status":"eerder","last":{"d":"2022-07-08","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Steyl"]},{"naam":"Sluis","prov":"Zeeland","code":"GM1714","status":"procedure","last":{"d":"2026-06-29","s":"ontwerp","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Sint Anna ter Muiden"]},{"naam":"Westerkwartier","prov":"Groningen","code":"GM1969","status":"eerder","last":{"d":"2022-03-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["De Gast","Ezinge","Garnwerd","Niehove","Oostum","Saaksum"]},{"naam":"Best","prov":"Noord-Brabant","code":"GM0753","status":"eerder","last":{"d":"2023-06-27","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Batadorp"]},{"naam":"Oirschot","prov":"Noord-Brabant","code":"GM0823","status":"eerder","last":{"d":"2018-07-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["De Bollen","Oirschot"]},{"naam":"Vijfheerenlanden","prov":"Utrecht","code":"GM1961","status":"eerder","last":{"d":"2024-03-21","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Ameide","Oosterwijk","Vianen"]},{"naam":"Heerlen","prov":"Limburg","code":"GM0917","status":"recent","last":{"d":"2025-12-04","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Heerlen - Beersdal","Heerlen - Eikenderveld","Heerlen - Maria Christinawijk","Heerlen - Molenberg","Heerlen - Tempsplein e.o.","Heerlen-Landgraaf - Leenhof-Schaesberg"]},{"naam":"Ermelo","prov":"Gelderland","code":"GM0233","status":"eerder","last":{"d":"2022-02-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":1,"gez":["Landgoed Groevenbeek","Staverden"]},{"naam":"Vlaardingen","prov":"Zuid-Holland","code":"GM0622","status":"recent","last":{"d":"2025-07-03","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Vlaardingen"]},{"naam":"Soest","prov":"Utrecht","code":"GM0342","status":"eerder","last":{"d":"2021-12-29","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Soest"]},{"naam":"Hilvarenbeek","prov":"Noord-Brabant","code":"GM0798","status":"recent","last":{"d":"2025-11-18","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":1,"sig":0,"gez":["Hilvarenbeek"]},{"naam":"Berkelland","prov":"Gelderland","code":"GM1859","status":"eerder","last":{"d":"2024-06-12","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Gelselaar","Mallemse Molen"]},{"naam":"Medemblik","prov":"Noord-Holland","code":"GM0420","status":"procedure","last":{"d":"2026-05-21","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Medemblik - Haven","Medemblik - Kerksituatie","Twisk","Twisk Uitbreiding"]},{"naam":"Teylingen","prov":"Zuid-Holland","code":"GM1525","status":"recent","last":{"d":"2025-02-20","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":1,"sig":0,"gez":["Warmond"]},{"naam":"Eemsdelta","prov":"Groningen","code":"GM1979","status":"procedure","last":{"d":"","s":"voorbereiding","bron":"handmatig signaal"},"later":false,"stil":false,"o":0,"sig":1,"gez":["Appingedam","Appingedam Uitbreiding","Huizinge","Loppersum","Loppersum (Uitbreiding)","Marsum","Middelstum","Middelstum (Uitbreiding)","Spijk","Stedum","Termunterzijl","Uitwierde","Westeremden"]},{"naam":"Venlo","prov":"Limburg","code":"GM0983","status":"recent","last":{"d":"2025-06-10","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Ronkenstein","Steyl"]},{"naam":"Tilburg","prov":"Noord-Brabant","code":"GM0855","status":"procedure","last":{"d":"2024-04-19","s":"voorbereiding","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Stadskern Tilburg","Tilburg - Wilhelminapark/Goirkestraat"]},{"naam":"De Wolden","prov":"Drenthe","code":"GM1690","status":"eerder","last":{"d":"2022-11-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Echten","Kraloo","Ten Arlo"]},{"naam":"Moerdijk","prov":"Noord-Brabant","code":"GM1709","status":"eerder","last":{"d":"2023-12-15","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Willemstad"]},{"naam":"Midden-Groningen","prov":"Groningen","code":"GM1952","status":"eerder","last":{"d":"2023-11-15","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Kiel-Windeweer","Slochteren"]},{"naam":"Harderwijk","prov":"Gelderland","code":"GM0243","status":"eerder","last":{"d":"2024-12-16","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":21,"sig":0,"gez":["Harderwijk"]},{"naam":"Noordenveld","prov":"Drenthe","code":"GM1699","status":"procedure","last":{"d":"2026-09-14","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Veenhuizen","Westervelde en Zuidvelde"]},{"naam":"Nuenen, Gerwen en Nederwetten","prov":"Noord-Brabant","code":"GM0820","status":"eerder","last":{"d":"2021-10-25","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Park-Nuenen"]},{"naam":"Maassluis","prov":"Zuid-Holland","code":"GM0556","status":"recent","last":{"d":"2025-01-23","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Maassluis"]},{"naam":"Hilversum","prov":"Noord-Holland","code":"GM0402","status":"eerder","last":{"d":"2024-06-21","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Hilversum - Noordwestelijk Villagebied","Hilversum - Plan Oost","Hilversum-Zuid"]},{"naam":"Renswoude","prov":"Utrecht","code":"GM0339","status":"eerder","last":{"d":"2018-07-03","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Renswoude"]},{"naam":"Texel","prov":"Noord-Holland","code":"GM0448","status":"geen","last":null,"later":false,"stil":false,"o":0,"sig":1,"gez":["Den Hoorn","Oosterend (Texel)"]},{"naam":"Aalten","prov":"Gelderland","code":"GM0197","status":"procedure","last":{"d":"2026-10-07","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Aalten","Bredevoort"]},{"naam":"Vlissingen","prov":"Zeeland","code":"GM0718","status":"eerder","last":{"d":"2024-04-19","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":1,"sig":0,"gez":["Vlissingen"]},{"naam":"Edam-Volendam","prov":"Noord-Holland","code":"GM0385","status":"eerder","last":{"d":"2023-07-27","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Edam"]},{"naam":"Wassenaar","prov":"Zuid-Holland","code":"GM0629","status":"procedure","last":{"d":"","s":"voorbereiding","bron":"handmatig signaal"},"later":false,"stil":false,"o":0,"sig":1,"gez":["Landgoederenzone Wassenaar-Voorschoten-Leidschendam-Voorburg","Wassenaar"]},{"naam":"Emmen","prov":"Drenthe","code":"GM0114","status":"procedure","last":{"d":"2025-10-02","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Oosterse Bos","Westenesch","Westerse Bos"]},{"naam":"West Betuwe","prov":"Gelderland","code":"GM1960","status":"eerder","last":{"d":"2022-05-24","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Acquoy","Beesd","Neerijnen / Waardenburg"]},{"naam":"'s-Gravenhage","prov":"Zuid-Holland","code":"GM0518","status":"recent","last":{"d":"2025-10-16","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["'s-Gravenhage - Archipelbuurt / Willemspark II","'s-Gravenhage - Benoordenhout","'s-Gravenhage - Binnenhof e.o.","'s-Gravenhage - Duinoord","'s-Gravenhage - Haagse Bos","'s-Gravenhage - Malieveld e.o.","'s-Gravenhage - Marlot en Reigersbergen","'s-Gravenhage - Sint Jacobskerk e.o.","'s-Gravenhage - Statenkwartier","'s-Gravenhage - Van Stolkpark/Scheveningse Bosjes","'s-Gravenhage - Westbroekpark / Belgisch Park","'s-Gravenhage - Willemspark e.o.","'s-Gravenhage - Zorgvliet","'s-Gravenhage - Zuiderpark","'s-Gravenhage Uitbreiding"]},{"naam":"Apeldoorn","prov":"Gelderland","code":"GM0200","status":"eerder","last":{"d":"2022-03-09","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["De Parken","Hoog Soeren","Radio Kootwijk"]},{"naam":"Staphorst","prov":"Overijssel","code":"GM0180","status":"recent","last":{"d":"2026-03-04","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":1,"sig":0,"gez":["Staphorst"]},{"naam":"Oudewater","prov":"Utrecht","code":"GM0589","status":"eerder","last":{"d":"2022-07-26","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Oudewater"]},{"naam":"Waterland","prov":"Noord-Holland","code":"GM0852","status":"eerder","last":{"d":"2017-03-23","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Broek in Waterland","Marken","Monnickendam","Zuiderwoude"]},{"naam":"Noardeast-Fryslân","prov":"Fryslân","code":"GM1970","status":"eerder","last":{"d":"2024-07-31","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Birdaard","Dokkum","Ee","Ferwerd","Hallum","Hogebeintum","Holwerd","Janum","Kollum","Metslawier","Moddergat","Veenklooster"]},{"naam":"Roermond","prov":"Limburg","code":"GM0957","status":"recent","last":{"d":"2026-09-29","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Asselt","Roermond"]},{"naam":"Bergen op Zoom","prov":"Noord-Brabant","code":"GM0748","status":"eerder","last":{"d":"2023-09-06","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Bergen op Zoom","Bergen op Zoom - Noordelijk en Zuidelijk Singelgebied"]},{"naam":"Nunspeet","prov":"Gelderland","code":"GM0302","status":"eerder","last":{"d":"2018-12-11","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Staverden"]},{"naam":"Schiedam","prov":"Zuid-Holland","code":"GM0606","status":"recent","last":{"d":"2025-07-31","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Schiedam"]},{"naam":"Steenwijkerland","prov":"Overijssel","code":"GM1708","status":"recent","last":{"d":"2026-04-02","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":13,"sig":0,"gez":["Blokzijl","Giethoorn","Vollenhove"]},{"naam":"Geertruidenberg","prov":"Noord-Brabant","code":"GM0779","status":"eerder","last":{"d":"2021-06-03","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":8,"sig":0,"gez":["Geertruidenberg"]},{"naam":"Oosterhout","prov":"Noord-Brabant","code":"GM0826","status":"eerder","last":{"d":"2022-01-17","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Den Hout","Oosterhout","Oosterhout - Heilige Driehoek"]},{"naam":"Gouda","prov":"Zuid-Holland","code":"GM0513","status":"eerder","last":{"d":"2024-05-29","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Gouda"]},{"naam":"Stein","prov":"Limburg","code":"GM0971","status":"eerder","last":{"d":"2022-03-30","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Elsloo","Urmond"]},{"naam":"Kapelle","prov":"Zeeland","code":"GM0678","status":"procedure","last":{"d":"2026-10-16","s":"ontwerp","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Wemeldinge"]},{"naam":"Bergen (NH)","prov":"Noord-Holland","code":"GM0373","status":"eerder","last":{"d":"2023-11-30","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Bergen","Bergen - Park Meerwijk","Egmond aan den Hoef"]},{"naam":"Borsele","prov":"Zeeland","code":"GM0654","status":"eerder","last":{"d":"2023-10-18","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Borssele","Nisse"]},{"naam":"Geldrop-Mierlo","prov":"Noord-Brabant","code":"GM1771","status":"eerder","last":{"d":"2023-04-06","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Broek","Riel"]},{"naam":"Rotterdam","prov":"Zuid-Holland","code":"GM0599","status":"eerder","last":{"d":"2023-05-30","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Kralingen - Midden","Rotterdam - Blijdorp/Bergpolder","Rotterdam - Delfshaven","Rotterdam - Delfshaven Uitbreiding","Rotterdam - Heemraadssingel-Mathenesserlaan","Rotterdam - Heijplaat","Rotterdam - Noordereiland","Rotterdam - Scheepvaartkwartier","Rotterdam - Tuindorp Vreewijk","Rotterdam - Waterproject"]},{"naam":"IJsselstein","prov":"Utrecht","code":"GM0353","status":"eerder","last":{"d":"2021-11-16","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"stil":false,"o":0,"sig":0,"gez":["IJsselstein"]},{"naam":"'s-Hertogenbosch","prov":"Noord-Brabant","code":"GM0796","status":"recent","last":{"d":"2025-09-18","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["'s-Hertogenbosch","'s-Hertogenbosch - De Muntel","'s-Hertogenbosch Uitbreiding"]},{"naam":"Stichtse Vecht","prov":"Utrecht","code":"GM1904","status":"eerder","last":{"d":"2022-02-18","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Kockengen","Loenen","Loenersloot","Maarssen","Nieuwer-Ter-Aa","Nieuwersluis","Nigtevecht","Vreeland","Zuilen"]},{"naam":"Haarlemmermeer","prov":"Noord-Holland","code":"GM0394","status":"eerder","last":{"d":"2022-04-07","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Spaarndam"]},{"naam":"Bunnik","prov":"Utrecht","code":"GM0312","status":"recent","last":{"d":"2026-02-27","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Werkhoven"]},{"naam":"Zuidplas","prov":"Zuid-Holland","code":"GM1892","status":"eerder","last":{"d":"2022-06-15","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Moordrecht"]},{"naam":"Den Helder","prov":"Noord-Holland","code":"GM0400","status":"eerder","last":{"d":"2020-02-10","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Stelling Den Helder"]},{"naam":"Goes","prov":"Zeeland","code":"GM0664","status":"recent","last":{"d":"2025-12-18","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Goes","Kloetinge","Oostsingel"]},{"naam":"Alblasserdam","prov":"Zuid-Holland","code":"GM0482","status":"eerder","last":{"d":"2024-10-14","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Kinderdijk - Elshout"]},{"naam":"Hengelo (O)","prov":"Overijssel","code":"GM0164","status":"recent","last":{"d":"2025-05-15","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Hengelo - Tuindorp 't Lansink"]},{"naam":"Hulst","prov":"Zeeland","code":"GM0677","status":"recent","last":{"d":"2026-05-12","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":6,"sig":0,"gez":["Hulst"]},{"naam":"Delft","prov":"Zuid-Holland","code":"GM0503","status":"eerder","last":{"d":"2021-09-16","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Delft","Delft - Agnetapark","Delft - Nieuwe Plantage","Delft - TU-Noord"]},{"naam":"Amstelveen","prov":"Noord-Holland","code":"GM0362","status":"recent","last":{"d":"2024-12-23","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Ouderkerk aan de Amstel"]},{"naam":"Veendam","prov":"Groningen","code":"GM0047","status":"eerder","last":{"d":"2022-02-21","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":2,"sig":0,"gez":["Oosterdiep","Tusschendiepen"]},{"naam":"Gulpen-Wittem","prov":"Limburg","code":"GM1729","status":"procedure","last":{"d":"2026-04-10","s":"ontwerp","bron":"DSO"},"later":false,"stil":false,"o":4,"sig":0,"gez":["Helle","Plaat - Diependal","Schweiberg / Höfke","Terziet / Kuttingen"]},{"naam":"Leeuwarden","prov":"Fryslân","code":"GM0080","status":"recent","last":{"d":"2026-07-13","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Grouw","Huins","Jelsum","Leeuwarden","Leeuwarden - Hollanderwijk","Leeuwarden - Nieuwe Kanaalgebied","Leeuwarden - Noordersingel/Westersingel","Mantgum","Marssum","Oosterveld Grou","Warga","Warstiens","Weidum"]},{"naam":"Eindhoven","prov":"Noord-Brabant","code":"GM0772","status":"eerder","last":{"d":"2024-12-13","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":27,"sig":0,"gez":["Eindhoven - Het Witte Dorp","Eindhoven - Philipsdorp","Eindhoven - Villapark Den Elzent","Eindhoven - Villapark Tongelre","Riel"]},{"naam":"Schiermonnikoog","prov":"Fryslân","code":"GM0088","status":"geen","last":null,"later":false,"stil":false,"o":0,"sig":1,"gez":["Oosterburen"]},{"naam":"Velsen","prov":"Noord-Holland","code":"GM0453","status":"recent","last":{"d":"2026-10-14","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Velsen"]},{"naam":"Haarlem","prov":"Noord-Holland","code":"GM0392","status":"eerder","last":{"d":"2022-01-27","s":"vastgesteld","bron":"Ruimtelijke Plannen"},"later":false,"stil":false,"o":48,"sig":0,"gez":["Haarlem","Haarlem Zuid","Haarlem Zuidwest","Haarlem-Noord","Spaarndam"]},{"naam":"Hoorn","prov":"Noord-Holland","code":"GM0405","status":"eerder","last":{"d":"2022-03-17","s":"vastgesteld","bron":"bekendmaking"},"later":false,"stil":false,"o":0,"sig":0,"gez":["Hoorn","Hoorn Uitbreiding"]},{"naam":"Leidschendam-Voorburg","prov":"Zuid-Holland","code":"GM1916","status":"recent","last":{"d":"2026-05-29","s":"vastgesteld","bron":"DSO"},"later":false,"stil":false,"o":7,"sig":0,"gez":["Landgoederenzone Wassenaar-Voorschoten-Leidschendam-Voorburg","Leidschendam - Sluiscomplex","Voorburg"]}],"landelijk":{"tekst":"Onderzoek in opdracht van IenW telde onder 342 gemeenten 287 vastgestelde visies, 19 ontwerpen, 31 visies in voorbereiding en 5 gemeenten zonder visie.","bron":"https://magazines-ienw.rijksoverheid.nl/actueel/magazines/milieueffectrapportage/2026/04/mer-in-cijfers"}};
 const ST={procedure:"In procedure",recent:"Recent vastgesteld",eerder:"Eerder vastgesteld",geen:"Geen visie gevonden"};
-const SUB={procedure:"ontwerp of voorbereiding loopt",recent:"in de laatste twee jaar",eerder:"langer dan twee jaar geleden",geen:"in geen van de bronnen"};
+const SUB={procedure:"ontwerp of voorbereiding",recent:"laatste twee jaar",eerder:"langer geleden",geen:"in geen van de bronnen"};
 const RDK="https://omgevingswet.overheid.nl/regels-op-de-kaart/documenten/";
 const RPV="https://www.ruimtelijkeplannen.nl/view?planidn=";
 const SOORT={ontwerp:"Ontwerp",voorbereiding:"Voorbereiding",vastgesteld:"Vastgesteld",onduidelijk:"Onduidelijk",geen:"Geen visie"};
 const BRON={bekendmaking:"de bekendmakingen",DSO:"het DSO","Ruimtelijke Plannen":"Ruimtelijke Plannen","handmatig signaal":"een handmatig signaal","eigen invoer":"je eigen invoer"};
 const ORDER=["procedure","recent","eerder","geen"];
-const sel=DATA.g.filter(g=>g.status);
+const sel=DATA.g;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const MND=["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
 const dat=d=>{if(!d)return"";const[y,m,dd]=d.split("-");return +dd+" "+MND[m-1]+" "+y};
-const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/^gemeente /,"").replace(/[^a-z]/g,"");
+const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/^gemeente /,"").replace(/[^a-z]/g,"");
 const veilig=u=>/^https?:\/\//.test(u||"")?u:"";
-let filter=null, current=null, prov="", zoek="", alleenOnt=false;
+const smal=()=>matchMedia("(max-width:900px)").matches;
+let filter=null, current=null, prov="", zoek="", alleenOnt=false, sorteer="status";
 const details={};
 
 // ---- eigen invoer (blijft in deze browser)
@@ -235,16 +332,16 @@ let eigen={};
 try{eigen=JSON.parse(localStorage.getItem(SLEUTEL))||{}}catch(e){}
 const bewaar=()=>{try{localStorage.setItem(SLEUTEL,JSON.stringify(eigen))}catch(e){}};
 const index={};
-const ALIAS={denhaag:"sgravenhage",denbosch:"shertogenbosch",hengelo:"hengeloo",hengeloov:"hengeloo"};
+const ALIAS={denhaag:"sgravenhage",denbosch:"shertogenbosch",hengeloo:"hengelo",hengeloov:"hengelo"};
 sel.forEach(g=>{index[norm(g.naam)]=g.naam;const kaal=norm(g.naam.replace(/\(.*?\)/g,""));if(!index[kaal])index[kaal]=g.naam});
 function eff(g){
   const e=eigen[g.naam];
   if(!e) return {status:g.status,last:g.last,eigen:false};
-  let status=g.status;
+  let status;
   if(e.s==="vastgesteld") status=e.d?(e.d>=DATA.recent?"recent":"eerder"):(g.status==="recent"||g.status==="eerder"?g.status:"recent");
   else if(e.s==="geen") status="geen";
   else status="procedure";
-  return {status,last:e.d?{d:e.d,s:e.s,bron:"eigen invoer"}:(e.s==="geen"?null:{d:"",s:e.s,bron:"eigen invoer"}),eigen:true};
+  return {status,last:e.s==="geen"?null:{d:e.d||"",s:e.s,bron:"eigen invoer"},eigen:true};
 }
 function verwerkLijst(tekst){
   let goed=0;const fout=[];
@@ -258,7 +355,7 @@ function verwerkLijst(tekst){
     else fout.push(d[0]||regel);
   }
   bewaar();
-  $("eigenmelding").textContent=`${goed} verwerkt`+(fout.length?`, niet herkend: ${fout.slice(0,8).join(", ")}${fout.length>8?" en meer":""}`:"");
+  $("eigenmelding").textContent=goed||fout.length?`${goed} verwerkt`+(fout.length?`. Niet herkend: ${fout.slice(0,8).join(", ")}${fout.length>8?" en meer":""}. Controleer de naam en de status.`:""):"Plak eerst een lijst in het veld.";
   renderAll();
 }
 
@@ -270,12 +367,16 @@ function zichtbaar(g,metStatus=true){
   if(metStatus&&filter&&eff(g).status!==filter) return false;
   return true;
 }
-function stepText(e){
-  if(!e.last) return "";
-  return SOORT[e.last.s]+(e.last.d?", "+dat(e.last.d):"");
+const stepText=e=>e.last?SOORT[e.last.s]+(e.last.d?", "+dat(e.last.d):""):"";
+function rijen(){
+  const r=sel.filter(g=>zichtbaar(g)).map(g=>({g,e:eff(g)}));
+  const naam=(a,b)=>a.g.naam.localeCompare(b.g.naam,"nl"), datum=(a,b)=>(b.e.last?b.e.last.d:"").localeCompare(a.e.last?a.e.last.d:"");
+  if(sorteer==="naam") return r.sort(naam);
+  if(sorteer==="datum") return r.sort((a,b)=>datum(a,b)||naam(a,b));
+  return r.sort((a,b)=>ORDER.indexOf(a.e.status)-ORDER.indexOf(b.e.status)||datum(a,b)||naam(a,b));
 }
 
-// ---- detail
+// ---- detail van een gemeente
 function gebieden(g){
   if(!g.loc||!g.loc.length) return "";
   let h="";
@@ -284,92 +385,132 @@ function gebieden(g){
     let zin=`${st.t} tekstdelen, waarvan ${st.heel} alleen aan de hele gemeente hangen. ${st.ga} gebiedsaanwijzingen${st.los?" en "+st.los+" losse locaties bij tekst":""}.`;
     if(!st.ga&&!st.los) zin=st.t?`Alle ${st.t} tekstdelen hangen aan de hele gemeente. Deze visie heeft geen eigen gebieden in het DSO.`:"Bij deze visie zijn in het DSO geen tekstdelen met locatie gevonden.";
     const cards=doc.gez.map((z,zi)=>{
-      if(!z.a.length) return `<div class="card"><h4>${esc(z.n)}</h4><p class="sub">Geen gebieden uit de visie binnen 500 m.</p></div>`;
+      if(!z.a.length) return `<div class="kaartje"><h4>${esc(z.n)}</h4><p class="sub">Geen gebieden uit de visie binnen 500 m.</p></div>`;
       const paths=z.a.map((a,i)=>`<path class="a${a.o?" o":""}" data-k="${di}-${zi}-${i}" d="${a.d}"></path>`).reverse().join("");
       const li=(a,i)=>`<li class="${a.o?"o":""}" data-k="${di}-${zi}-${i}"><b>${esc(a.n)}</b><div class="sub">${esc(a.gr||a.ty)}, ${a.pct>0?"overlapt "+a.pct+"% van het gezicht":a.m>0?"op "+a.m+" m":"grenst aan het gezicht"}</div></li>`;
       const ont=z.a.map((a,i)=>a.o?li(a,i):"").join(""), rest=z.a.map((a,i)=>a.o?"":li(a,i)).join("");
       const nr=z.a.filter(a=>!a.o).length;
-      return `<div class="card"><h4>${esc(z.n)}</h4><svg class="mini" viewBox="0 0 ${z.w} ${z.h}" role="img" aria-label="Gebieden uit de visie rond ${esc(z.n)}">${paths}<path class="gz" d="${z.g}"></path></svg>${ont?`<ul class="plain">${ont}</ul>`:'<p class="sub">Geen gebied met een ontwikkelterm in de naam.</p>'}${rest?`<details><summary>${nr} overige gebieden</summary><ul class="plain">${rest}</ul></details>`:""}</div>`;
+      return `<div class="kaartje"><h4>${esc(z.n)}</h4><svg class="mini" viewBox="0 0 ${z.w} ${z.h}" role="img" aria-label="Gebieden uit de visie rond ${esc(z.n)}">${paths}<path class="gz" d="${z.g}"></path></svg>${ont?`<ul class="plain">${ont}</ul>`:'<p class="sub">Geen gebied met een ontwikkelterm in de naam.</p>'}${rest?`<details class="meer"><summary>${nr} overige gebieden</summary><ul class="plain">${rest}</ul></details>`:""}</div>`;
     }).join("");
-    h+=`<div class="doc"><div><h3>Gebieden uit de visie bij het gezicht</h3><p><b>${esc(doc.t)}</b>${doc.o?' <span class="tag t-ontwerp">Ontwerp</span>':""}</p><p class="sub">${zin}</p></div>${st.ga||st.los?`<div class="cards">${cards}</div>`:""}</div>`;
+    h+=`<div class="doc"><p><b>${esc(doc.t)}</b>${doc.o?' <span class="tag t-ontwerp">Ontwerp</span>':""}</p><p class="sub">${zin}</p>${st.ga||st.los?`<div class="kaartjes">${cards}</div>`:""}</div>`;
   });
-  return `<div class="locs">${h}<p class="sub">Zwarte lijn: begrenzing van het gezicht. Oranje: gebied met een ontwikkelterm in naam of groep, zoals woningbouw, transformatie, zoekgebied of bedrijventerrein. Dat is een trefwoordfilter en geen oordeel over de inhoud.</p></div>`;
+  return `<section><h3>Gebieden uit de visie bij het gezicht</h3>${h}<p class="sub" style="margin-top:10px">Paarse lijn: begrenzing van het gezicht. Geel: gebied met een ontwikkelterm in naam of groep, zoals woningbouw, transformatie, zoekgebied of bedrijventerrein. Dat is een trefwoordfilter en geen oordeel over de inhoud.</p></section>`;
 }
+const inklap=(items,n,tekst,klas="plain")=>items.length<=n?`<ul class="${klas}">${items.join("")}</ul>`:`<ul class="${klas}">${items.slice(0,n).join("")}</ul><details class="meer"><summary>${tekst(items.length-n)}</summary><ul class="${klas}">${items.slice(n).join("")}</ul></details>`;
 function bronnen(g){
   let h="";
   if(g.dso){
-    const r=g.dso.r.map(x=>`<li><b><a href="${RDK+esc(x.id)}">${esc(x.t)}</a></b><div class="sub">geldt in het DSO sinds ${dat(x.s)}${x.w?", laatst gewijzigd "+dat(x.w):""}</div></li>`).join("");
-    const o=g.dso.o.slice().reverse().map(x=>`<li><a href="${RDK+esc(x.id)}?isOntwerp=true">${esc(x.t)}</a><div class="sub">ontwerp, bekend op ${dat(x.b)}${x.van&&x.tot?", ter inzage "+dat(x.van)+" tot "+dat(x.tot):""}</div></li>`).join("");
-    h+=`<div><h3>In het DSO</h3>${r||o?`<ul class="plain">${r}${o}</ul>`:'<p class="sub">Geen omgevingsvisie of ontwerp in het DSO.</p>'}</div>`;
+    const r=g.dso.r.map(x=>`<li><b><a href="${RDK+esc(x.id)}">${esc(x.t)}</a></b><div class="sub">geldt in het DSO sinds ${dat(x.s)}${x.w?", laatst gewijzigd "+dat(x.w):""}</div></li>`);
+    const o=g.dso.o.slice().reverse().map(x=>`<li><a href="${RDK+esc(x.id)}?isOntwerp=true">${esc(x.t)}</a><div class="sub">ontwerp, bekend op ${dat(x.b)}${x.van&&x.tot?", ter inzage "+dat(x.van)+" tot "+dat(x.tot):""}</div></li>`);
+    h+=`<section><h3>In het DSO</h3>${r.length||o.length?inklap(r.concat(o),4,n=>`Nog ${n} tonen`):'<p class="sub">Geen omgevingsvisie of ontwerp in het DSO.</p>'}</section>`;
   }
   if(g.rp){
-    const l=g.rp.map(x=>{const ov=/omgevingsvisie/i.test(x.n);const a=`<a href="${RPV+esc(x.id)}">${esc(x.n||x.id)}</a>`;return `<li>${ov?"<b>"+a+"</b>":a}<div class="sub">${esc(x.st)}, ${dat(x.d)}${x.h?", historisch":""}</div></li>`}).join("");
-    h+=`<div><h3>Structuurvisies in Ruimtelijke Plannen (${g.rp.length})</h3>${l?`<ul class="plain">${l}</ul>`:'<p class="sub">Geen gevonden.</p>'}</div>`;
+    const l=g.rp.map(x=>{const ov=/omgevingsvisie/i.test(x.n);const a=`<a href="${RPV+esc(x.id)}">${esc(x.n||x.id)}</a>`;return `<li>${ov?"<b>"+a+"</b>":a}<div class="sub">${esc(x.st)}, ${dat(x.d)}${x.h?", historisch":""}</div></li>`});
+    h+=`<section><h3>Structuurvisies in Ruimtelijke Plannen <small>${g.rp.length}</small></h3>${l.length?inklap(l,3,n=>`Nog ${n} tonen`):'<p class="sub">Geen gevonden.</p>'}</section>`;
   }
   return h;
 }
 function signalen(d){
   if(!d.sig||!d.sig.length) return "";
-  const l=d.sig.map(x=>`<li>${esc(x.t)}<div class="sub">${x.d?dat(x.d)+", ":""}${veilig(x.u)?`<a href="${esc(x.u)}">bron</a>`:"geen bron"}${x.ok?"":", bron niet zelf gecontroleerd"}</div></li>`).join("");
-  return `<div style="grid-column:1/-1"><h3>Signalen buiten de officiële bronnen</h3><ul class="plain sigs">${l}</ul></div>`;
+  const l=d.sig.map(x=>`<li>${esc(x.t)}<div class="sub">${[x.d?dat(x.d):"",veilig(x.u)?`<a href="${esc(x.u)}">bron</a>`:"zonder bron",x.ok?"":"bron niet zelf gecontroleerd"].filter(Boolean).join(", ")}</div></li>`).join("");
+  return `<section><h3>Signalen buiten de officiële bronnen</h3><ul class="plain sigs">${l}</ul></section>`;
 }
 async function renderDetail(){
   const g=sel.find(x=>x.naam===current), el=$("detail");
-  $("lijst-vak").hidden=!!g; $("terug").hidden=!g; el.hidden=!g;
+  $("lijst-vak").style.display=g?"none":"contents"; $("detail-vak").hidden=!g;
   if(!g){el.innerHTML="";return}
-  $("terugtekst").textContent=`${rijen().length} gemeenten in de lijst`;
   const e=eff(g);
-  const kop=`<div class="dhead"><h2>${esc(g.naam)}</h2><span class="pill"><span class="dot s-${e.status}"></span>${ST[e.status]}</span><span class="sub">${g.prov}</span></div>`;
+  const kop=`<div class="dkop"><div class="rij"><button type="button" class="btn" id="naarlijst">&larr; Alle gemeenten</button></div><h2 tabindex="-1" id="dnaam">${esc(g.naam)}</h2><div class="rij"><span class="pil"><span class="vlak s-${e.status}"></span>${ST[e.status]}</span><span class="sub">${esc(g.prov)}</span></div></div>`;
+  const zet=html=>{el.innerHTML=kop+html;$("naarlijst").onclick=naarLijst;if(focusNaam)$("dnaam").focus({preventScroll:true})};
   if(!details[g.code]){
-    el.innerHTML=`<div class="detail">${kop}<p class="note" style="grid-column:1/-1">Laden…</p></div>`;
+    zet('<p class="sub" style="margin-top:16px">Gegevens laden…</p>');
     try{const r=await fetch(`data/gemeente/${g.code}.json`);if(!r.ok)throw new Error(r.status);details[g.code]=await r.json()}
-    catch(err){if(current===g.naam)el.innerHTML=`<div class="detail">${kop}<p class="note" style="grid-column:1/-1">De gegevens van deze gemeente konden niet worden geladen. Open de pagina via een webserver en niet als los bestand.</p></div>`;return}
+    catch(err){if(current===g.naam)zet('<p style="margin-top:16px" role="alert">De gegevens van deze gemeente konden niet worden geladen. Controleer je verbinding en kies de gemeente opnieuw.</p>');return}
     if(current!==g.naam) return;
   }
   const d=details[g.code];
   let ctx="";
   if(e.eigen) ctx="De status komt uit je eigen invoer en gaat voor op de bronnen hieronder.";
-  else if(g.status==="procedure"&&d.lastvast) ctx=`Er is al een visie vastgesteld op ${dat(d.lastvast)}; de lopende stap is een herziening, aanvulling of nieuwe visie.`;
+  else if(g.status==="procedure"&&d.lastvast) ctx=`Er is al een visie vastgesteld op ${dat(d.lastvast)}. De lopende stap is een herziening, aanvulling of nieuwe visie.`;
   else if(g.status==="procedure") ctx="Er is nog geen vaststelling gevonden. Dit is het moment om aan tafel te komen.";
   else if(g.status==="recent") ctx="De visie is kort geleden vastgesteld. De uitwerking volgt in omgevingsplan en programma's.";
   else if(g.status==="eerder") ctx="Er is geen lopend traject gevonden in de bekendmakingen of het DSO.";
   else ctx="Geen omgevingsvisie gevonden in de bekendmakingen, het DSO of Ruimtelijke Plannen. Mogelijk draagt de visie een andere naam of is ze nog niet in procedure.";
   if(e.last) ctx+=` Laatste stap volgens ${BRON[e.last.bron]||e.last.bron}: ${SOORT[e.last.s].toLowerCase()}${e.last.d?", "+dat(e.last.d):""}.`;
-  const gz=d.gez.map(z=>`<li><b>${z.u?`<a href="${esc(z.u)}">${esc(z.n)}</a>`:esc(z.n)}</b><div class="sub">gezichtsnummer ${esc(z.nr)}, ${String(z.ha).replace(".",",")} ha${z.m?", ligt in meerdere gemeenten":""} · <button type="button" class="link" data-gz="${esc(z.nr)}">toon op kaart</button></div></li>`).join("");
-  const tl=d.pubs.slice().reverse().map(p=>`<li><time>${dat(p.d)}</time><span class="tag t-${p.s}">${SOORT[p.s]}${p.a?" *":""}</span><a href="${esc(p.u)}">${esc(p.t||"(zonder titel)")}</a></li>`).join("");
-  el.innerHTML=`<div class="detail">${kop}
-  <p class="note" style="grid-column:1/-1">${ctx}</p>${signalen(d)}
-  <div><h3>Rijksbeschermde gezichten (${d.gez.length})</h3><ul class="plain">${gz}</ul></div>${gebieden(d)}${bronnen(d)}
-  <div><h3>Bekendmakingen over de omgevingsvisie (${d.pubs.length})</h3>${tl?`<ul class="plain tl">${tl}</ul>`:'<p class="sub">Geen gevonden.</p>'}${d.pubs.some(p=>p.a)?'<p class="sub" style="margin-top:8px">* afgeleid uit de tekst of de koppeling met een regeling, niet uit de titel.</p>':""}</div></div>`;
-  el.querySelectorAll("button[data-gz]").forEach(b=>b.onclick=()=>zoomGezicht(b.dataset.gz));
-  $("zij").scrollTop=0;
-  el.querySelectorAll(".card li[data-k]").forEach(li=>{
+  if(d.stil&&!e.eigen) ctx+=" Er is een ouder ontwerp of een oudere voorbereidende stap zonder zichtbaar vervolg; die telt niet meer als lopend.";
+  const gz=d.gez.map(z=>`<li><b>${z.u?`<a href="${esc(z.u)}">${esc(z.n)}</a>`:esc(z.n)}</b> <button type="button" class="link" data-gz="${esc(z.nr)}">Toon op kaart</button><div class="sub">gezichtsnummer ${esc(z.nr)}, ${String(z.ha).replace(".",",")} ha${z.m?", ligt in meerdere gemeenten":""}</div><div class="erf" data-erf="${esc(z.nr)}"></div></li>`).join("");
+  const tl=d.pubs.slice().reverse().map(p=>`<li><time datetime="${esc(p.d)}">${dat(p.d)}</time><div><span class="tag t-${p.s}">${SOORT[p.s]}${p.a?" *":""}</span><a href="${esc(p.u)}">${esc(p.t||"(zonder titel)")}</a></div></li>`);
+  zet(`<p class="uitleg" style="margin-top:16px">${ctx}</p>${signalen(d)}
+  <section><h3>Rijksbeschermde gezichten <small>${d.gez.length}</small></h3><p style="margin-bottom:12px"><button type="button" class="btn" id="erfknop" aria-pressed="false">Toon erfgoed in de gezichten</button></p><ul class="plain">${gz}</ul></section>${gebieden(d)}${bronnen(d)}
+  <section><h3>Bekendmakingen over de omgevingsvisie <small>${d.pubs.length}</small></h3>${tl.length?inklap(tl,5,n=>`Nog ${n} oudere tonen`,"plain tl"):'<p class="sub">Geen gevonden.</p>'}${d.pubs.some(p=>p.a)?'<p class="sub" style="margin-top:8px">* afgeleid uit de tekst of de koppeling met een regeling, niet uit de titel.</p>':""}</section>`);
+  el.querySelectorAll(".kaartje li[data-k]").forEach(li=>{
     const p=el.querySelector(`.mini path[data-k="${li.dataset.k}"]`); if(!p) return;
     li.onmouseenter=()=>p.classList.add("hi"); li.onmouseleave=()=>p.classList.remove("hi");
   });
+  el.querySelectorAll("button[data-gz]").forEach(b=>b.onclick=()=>zoomGezicht(b.dataset.gz));
+  $("erfknop").onclick=()=>{erfAan=!erfAan;renderErfgoed()};
+  $("detail-vak").scrollTop=0; focusNaam=false;
+  renderErfgoed();
 }
 
-// ---- filters en tabel
-function renderFilters(){
-  const el=$("filters");
-  el.innerHTML=ORDER.map(s=>{
-    const gs=sel.filter(g=>zichtbaar(g,false)&&eff(g).status===s);
-    const ng=gs.reduce((a,g)=>a+g.gez.length,0);
-    return `<button type="button" class="chip" data-s="${s}" aria-pressed="${filter===s}"><span class="dot s-${s}"></span><span class="n">${gs.length}</span><span>${ST[s]}<small>${ng} gezichten, ${SUB[s]}</small></span></button>`;
-  }).join("");
-  el.querySelectorAll("button").forEach(b=>b.onclick=()=>{filter=filter===b.dataset.s?null:b.dataset.s;renderAll()});
+// ---- erfgoed in de gezichten (alleen na een klik op de knop)
+const REG="https://monumentenregister.cultureelerfgoed.nl/monumenten/";
+const DEMO="https://erfgoed-sdo-elastic-demo.jolietjakeblues64.workers.dev/?binnen=gezicht:";
+const MAXLIJST=150;
+let erfAan=false, weLaag=null; const erfData={};
+async function renderErfgoed(){
+  const g=perNaam[current], knop=$("erfknop"), vakken=[...document.querySelectorAll("[data-erf]")];
+  erfLaag.clearLayers();
+  document.querySelector(".legenda").classList.toggle("erf",erfAan&&!!g);
+  if(knop){knop.setAttribute("aria-pressed",erfAan);knop.textContent=erfAan?"Verberg erfgoed in de gezichten":"Toon erfgoed in de gezichten"}
+  vakken.forEach(v=>v.innerHTML="");
+  if(!erfAan||!g){kaart.removeLayer(erfLaag); if(weLaag) kaart.removeLayer(weLaag); return}
+  const melding=(t,fout)=>vakken.forEach(v=>v.innerHTML=`<p class="sub"${fout?' role="alert"':""}>${t}</p>`);
+  if(!erfData[g.code]||!weLaag){
+    melding("Erfgoed laden…");
+    try{
+      const haal=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+      const [e,w]=await Promise.all([erfData[g.code]||haal(`data/erfgoed/${g.code}.json`),weLaag?null:haal("data/kaart/werelderfgoed.geojson")]);
+      erfData[g.code]=e;
+      if(w) weLaag=L.geoJSON(w,{pane:"wereld",interactive:false,style:{color:"#0b7a3b",weight:2,dashArray:"6 4",fillColor:"#0b7a3b",fillOpacity:.1}});
+    }catch(err){melding("Het erfgoed in de gezichten kon niet worden geladen. Controleer je verbinding en klik opnieuw op de knop.",true);erfAan=false;if(knop){knop.setAttribute("aria-pressed","false");knop.textContent="Toon erfgoed in de gezichten"}return}
+    if(current!==g.naam||!erfAan) return;
+  }
+  weLaag.addTo(kaart); erfLaag.addTo(kaart);
+  const pop=(nr,l,t)=>`<b>${esc(l)}</b><br>${t?esc(t)+", ":""}rijksmonument ${esc(nr)}<br><a href="${REG+esc(nr)}">Monumentenregister</a>`;
+  vakken.forEach(v=>{
+    const nr=v.dataset.erf, d=erfData[g.code].gez[nr]||{rm:[],ar:[],we:[]};
+    for(const a of d.ar){
+      if(a.g) erfLaag.addLayer(L.geoJSON(a.g,{pane:"erf",style:{color:"#b45309",weight:2,dashArray:"5 4",fillColor:"#b45309",fillOpacity:.2}}).bindPopup(pop(a.nr,a.l,a.t)));
+      else erfLaag.addLayer(L.circleMarker([a.p[1],a.p[0]],{pane:"erf",radius:5,weight:1.5,color:"#fff",fillColor:"#b45309",fillOpacity:1}).bindPopup(pop(a.nr,a.l,a.t)));
+    }
+    for(const m of d.rm) erfLaag.addLayer(L.circleMarker([m[1],m[0]],{pane:"erf",radius:4,weight:1.5,color:"#fff",fillColor:"#1d3fbf",fillOpacity:1}).bindPopup(pop(m[2],m[3],m[4])));
+    const li=(n,l,t,arch)=>`<li><a href="${REG+esc(n)}">${esc(l)}</a><div class="sub">${[arch?"archeologisch":"",t,l.startsWith("Rijksmonument ")?"":"nummer "+n].filter(Boolean).map(esc).join(", ")}</div></li>`;
+    const items=d.ar.map(a=>li(a.nr,a.l,a.t,true)).concat(d.rm.map(m=>li(m[2],m[3],m[4],false)));
+    const delen=[`${d.rm.length} ${d.rm.length===1?"rijksmonument":"rijksmonumenten"}`];
+    if(d.ar.length) delen.push(`${d.ar.length} ${d.ar.length===1?"archeologisch rijksmonument":"archeologische rijksmonumenten"}`);
+    let h=`<p>${delen.join(" en ")}.</p>`;
+    h+=d.we.length?d.we.map(w=>`<p>Ligt ${w.pct>=99?"geheel":"voor "+w.pct+"%"} in werelderfgoed ${veilig(w.u)?`<a href="${esc(w.u)}">${esc(w.n)}</a>`:esc(w.n)}.</p>`).join(""):'<p class="sub">Niet in werelderfgoed.</p>';
+    if(items.length) h+=`<details class="meer"><summary>Toon de lijst</summary><ul class="plain">${items.slice(0,MAXLIJST).join("")}</ul>${items.length>MAXLIJST?`<p class="sub" style="margin-top:8px">De eerste ${MAXLIJST} van ${items.length}. De hele lijst staat in <a href="data/rijksmonumenten_in_gezichten.csv">rijksmonumenten_in_gezichten.csv</a>.</p>`:""}</details>`;
+    h+=`<p class="sub"><a href="${DEMO+encodeURIComponent(nr)}">Doorzoek dit gezicht in de erfgoeddemo</a></p>`;
+    v.innerHTML=h;
+  });
 }
-function rijen(){
-  return sel.filter(g=>zichtbaar(g)).map(g=>({g,e:eff(g)})).sort((a,b)=>ORDER.indexOf(a.e.status)-ORDER.indexOf(b.e.status)||(b.e.last?b.e.last.d:"").localeCompare(a.e.last?a.e.last.d:"")||a.g.naam.localeCompare(b.g.naam,"nl"));
+
+// ---- verdeling, filters en lijst
+function renderFilters(){
+  const n=ORDER.map(s=>sel.filter(g=>zichtbaar(g,false)&&eff(g).status===s));
+  $("balk").innerHTML=ORDER.map((s,i)=>n[i].length?`<span class="s-${s}${filter&&filter!==s?" uit":""}" style="flex:${n[i].length}"></span>`:"").join("");
+  $("filters").innerHTML=ORDER.map((s,i)=>`<li><button type="button" data-s="${s}" aria-pressed="${filter===s}"><span class="vlak s-${s}"></span><span class="naam"><b>${n[i].length}</b> ${ST[s]}</span><small>${n[i].reduce((a,g)=>a+g.gez.length,0)} gezichten, ${SUB[s]}</small></button></li>`).join("");
+  $("filters").querySelectorAll("button").forEach(b=>b.onclick=()=>{filter=filter===b.dataset.s?null:b.dataset.s;renderAll();$("filters").querySelector(`[data-s="${b.dataset.s}"]`).focus()});
 }
 function renderRows(){
-  const r=rijen();
-  $("telling").textContent=`${r.length} van ${sel.length} gemeenten`;
-  $("rows").innerHTML=r.map(({g,e})=>`<tr data-n="${esc(g.naam)}" tabindex="0" class="${g.naam===current?"on":""}"><td><b>${esc(g.naam)}</b><div class="sub">${g.prov}</div></td><td class="num">${g.gez.length}</td><td><span class="pill"><span class="dot s-${e.status}"></span>${ST[e.status]}</span>${g.o?`<div><span class="mark ont" title="Gebieden uit de visie met een ontwikkelterm, op of binnen 500 m van een gezicht">${g.o} ontwikkelgebied${g.o>1?"en":""}</span></div>`:""}</td><td>${esc(stepText(e))}${e.eigen?'<div><span class="mark own">eigen invoer</span></div>':g.sig?'<div><span class="mark sig">signaal</span></div>':""}${g.later&&!e.eigen?'<div class="sub">latere bekendmaking onduidelijk</div>':""}</td></tr>`).join("")||'<tr><td colspan="4" class="sub">Geen gemeenten bij deze keuze.</td></tr>';
-  document.querySelectorAll("#rows tr[data-n]").forEach(tr=>{
-    tr.onclick=()=>pick(tr.dataset.n,true);
-    tr.onkeydown=ev=>{if(ev.key==="Enter"){pick(tr.dataset.n,true)}};
-  });
+  const r=rijen(), actief=filter||prov||zoek||alleenOnt;
+  $("telling").textContent=actief?`${r.length} van ${sel.length} gemeenten`:`${sel.length} gemeenten`;
+  $("rows").innerHTML=r.map(({g,e})=>`<li><button type="button" data-n="${esc(g.naam)}"><span class="streep s-${e.status}"></span><span><span class="gm">${esc(g.naam)}</span><span class="sub">${esc(g.prov)}, ${g.gez.length===1?esc(g.gez[0]):g.gez.length+" gezichten"}</span>${g.o?`<span class="merk ont" title="Gebieden uit de visie met een ontwikkelterm, op of binnen 500 m van een gezicht">${g.o} ontwikkelgebied${g.o>1?"en":""}</span>`:""}${e.eigen?'<span class="merk">eigen invoer</span>':g.sig?'<span class="merk">signaal</span>':""}</span><span class="rechts"><b>${ST[e.status]}</b>${esc(stepText(e))}</span></button></li>`).join("");
+  if(!r.length) $("rows").innerHTML=`<li class="leeg">Geen gemeente past bij deze keuze.<br><button type="button" class="btn" id="wisfilters">Wis zoekterm en filters</button></li>`;
+  const w=$("wisfilters"); if(w) w.onclick=()=>{filter=null;prov="";zoek="";alleenOnt=false;$("zoek").value="";$("prov").value="";$("alleenont").checked=false;renderAll();$("zoek").focus()};
+  document.querySelectorAll("#rows button[data-n]").forEach(b=>b.onclick=()=>pick(b.dataset.n,true));
 }
 function csv(){
   const q=v=>/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
@@ -380,8 +521,10 @@ function csv(){
 
 // ---- kaart (Leaflet met achtergrond van PDOK)
 const PDOK="https://service.pdok.nl";
-const kaart=L.map("map",{zoomSnap:.5,minZoom:6,maxZoom:19,maxBounds:[[50.2,2.2],[54.1,8.2]]}).fitBounds([[50.75,3.35],[53.55,7.25]]);
+const NL=[[50.75,3.35],[53.55,7.25]];
+const kaart=L.map("map",{zoomSnap:.5,minZoom:6,maxZoom:19,maxBounds:[[50.0,1.5],[54.3,8.9]]}).fitBounds(NL);
 kaart.attributionControl.setPrefix(false);
+kaart.zoomControl.setPosition("bottomright");
 const BRT='Kaart: &copy; <a href="https://www.kadaster.nl">Kadaster</a>, BRT Achtergrondkaart via PDOK';
 const LAGEN={
   grijs:L.tileLayer(PDOK+"/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png",{maxZoom:19,attribution:BRT}),
@@ -391,40 +534,43 @@ const LAGEN={
 let laag="grijs"; LAGEN.grijs.addTo(kaart);
 kaart.createPane("gezicht").style.zIndex=450;
 kaart.createPane("stip").style.zIndex=460;
-const KLEUR={procedure:"#c2410c",recent:"#1f6fb2",eerder:"#5f8f84",geen:"#8d938d"}; // vast: de achtergrondkaart is altijd licht
+kaart.createPane("wereld").style.zIndex=440;
+kaart.createPane("erf").style.zIndex=470;
+const erfLaag=L.layerGroup();
+const KLEUR={procedure:"#f2a007",recent:"#109c8c",eerder:"#7f93ae",geen:"#aab3c0"}; // vast: de achtergrondkaart is altijd licht
 const perNaam=Object.fromEntries(sel.map(g=>[g.naam,g]));
 let gmLaag=null, gzLaag=null, stipLaag=L.layerGroup(), gzPerNr={}, gmPerNaam={};
 function gmStijl(f){
   const g=perNaam[f.properties.naam], lucht=laag==="lucht", z=kaart.getZoom();
   if(!g) return {stroke:true,color:lucht?"#ffffff":"#7a8582",weight:.6,opacity:.7,fill:false,interactive:false};
   const aan=g.naam===current, zicht=zichtbaar(g);
-  let vul=z<9.5?.65:z<11.5?.42:.15; if(lucht) vul=Math.min(vul,.3); if(!zicht) vul=.06; if(aan&&z>=11.5) vul=.06;
-  return {color:aan?(lucht?"#ffffff":"#1d2a2e"):(lucht?"#ffffff":"#56625f"),weight:aan?3.5:.8,opacity:aan?1:.8,fillColor:KLEUR[eff(g).status],fillOpacity:vul};
+  let vul=z<9.5?.72:z<11.5?.45:.16; if(lucht) vul=Math.min(vul,.3); if(!zicht) vul=.06; if(aan&&z>=11.5) vul=.06;
+  return {color:aan?(lucht?"#ffffff":"#131a2b"):(lucht?"#ffffff":"#4d586b"),weight:aan?3.5:.8,opacity:aan?1:.8,fillColor:KLEUR[eff(g).status],fillOpacity:vul};
 }
 function gzStijl(f){
-  const lucht=laag==="lucht", k=lucht?"#ffe600":"#8a1c7c";
+  const lucht=laag==="lucht", k=lucht?"#ffe600":"#b5179e";
   const eigen=current&&f.properties.gemeenten.includes(current);
   return {pane:"gezicht",color:k,weight:eigen?3.5:2,opacity:1,fillColor:k,fillOpacity:lucht?.12:eigen?.4:.3};
 }
 function renderMap(){
   if(!gmLaag) return;
   gmLaag.setStyle(gmStijl); gzLaag.setStyle(gzStijl);
-  const sel_=gmPerNaam[current]; if(sel_) sel_.bringToFront();
+  const s=gmPerNaam[current]; if(s) s.bringToFront();
   const lucht=laag==="lucht", ver=kaart.getZoom()<10.5;
   stipLaag.eachLayer(l=>{
     const zicht=l.gem.some(n=>perNaam[n]&&zichtbaar(perNaam[n]));
-    l.setStyle({opacity:ver&&zicht?1:0,fillOpacity:ver&&zicht?1:0,color:lucht?"#1d2a2e":"#ffffff",fillColor:lucht?"#ffe600":"#8a1c7c"});
+    l.setStyle({opacity:ver&&zicht?1:0,fillOpacity:ver&&zicht?1:0,color:lucht?"#131a2b":"#ffffff",fillColor:lucht?"#ffe600":"#b5179e"});
   });
   gzLaag.eachLayer(l=>{
-    const eigen=current&&l.feature.properties.gemeenten.includes(current);
-    if(eigen&&!l.vast){l.unbindTooltip();l.bindTooltip(l.feature.properties.naam,{permanent:true,direction:"top",className:"gzlabel",pane:"tooltipPane"});l.vast=true}
+    const eigen=!!current&&l.feature.properties.gemeenten.includes(current);
+    if(eigen&&!l.vast){l.unbindTooltip();l.bindTooltip(l.feature.properties.naam,{permanent:true,direction:"top",className:"gzlabel"});l.vast=true}
     else if(!eigen&&l.vast){l.unbindTooltip();l.bindTooltip(l.feature.properties.naam,{sticky:true,className:"gzlabel"});l.vast=false}
   });
 }
 function zoomNaar(naam){const l=gmPerNaam[naam]; if(l) kaart.fitBounds(l.getBounds(),{padding:[24,24],maxZoom:14})}
-function zoomGezicht(nr){const l=gzPerNr[nr]; if(l){kaart.fitBounds(l.getBounds(),{padding:[60,60],maxZoom:17}); if(matchMedia("(max-width:1050px)").matches) $("map").scrollIntoView({behavior:"smooth",block:"center"})}}
+function zoomGezicht(nr){const l=gzPerNr[nr]; if(l){kaart.fitBounds(l.getBounds(),{padding:[60,60],maxZoom:17}); if(smal()) $("map").scrollIntoView({behavior:"smooth",block:"center"})}}
 kaart.on("zoomend",renderMap);
-document.querySelectorAll('input[name="laag"]').forEach(r=>r.onchange=()=>{kaart.removeLayer(LAGEN[laag]);laag=r.value;LAGEN[laag].addTo(kaart);renderMap()});
+document.querySelectorAll('input[name="laag"]').forEach(r=>r.onchange=()=>{kaart.removeLayer(LAGEN[laag]);laag=r.value;LAGEN[laag].addTo(kaart);document.querySelector('.legenda').classList.toggle('lucht',laag==='lucht');renderMap()});
 async function laadKaart(){
   try{
     const [gm,gz]=await Promise.all(["gemeenten","gezichten"].map(n=>fetch(`data/kaart/${n}.geojson`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})));
@@ -441,43 +587,54 @@ async function laadKaart(){
     }}).addTo(kaart);
     stipLaag.addTo(kaart);
     renderMap(); if(current) zoomNaar(current);
-  }catch(err){$("map").insertAdjacentHTML("beforeend",'<p class="note" style="position:absolute;z-index:1000;inset:auto 12px 12px 12px;background:var(--panel);padding:10px;border-radius:6px">De kaartlagen konden niet worden geladen. Open de pagina via een webserver en niet als los bestand.</p>')}
+  }catch(err){$("map").insertAdjacentHTML("afterend",'<p class="kaartfout" role="alert">De kaartlagen konden niet worden geladen. De lijst werkt wel. Controleer je verbinding en laad de pagina opnieuw.</p>')}
 }
-
-function pick(n,zoomen){
-  current=n; const g=sel.find(x=>x.naam===n);
-  if(g) history.replaceState(null,"","#"+g.code);
-  renderMap();renderRows();renderDetail();
-  if(zoomen) zoomNaar(n);
-  if(g&&matchMedia("(max-width:1050px)").matches) $("zij").scrollIntoView({behavior:"smooth",block:"start"});
-}
-function renderAll(){renderFilters();renderMap();renderRows();renderDetail()}
 
 // ---- bediening
+const TITEL=document.title; let focusNaam=false;
+function pick(n,zoomen){
+  current=n; const g=perNaam[n];
+  if(g&&location.hash!=="#"+g.code) history.replaceState(null,"","#"+g.code);
+  document.title=g?`${g.naam}: omgevingsvisie en gezichten`:TITEL;
+  focusNaam=!!g; renderMap();renderDetail();
+  if(zoomen) zoomNaar(n);
+  if(g&&smal()) $("detail-vak").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function naarLijst(){
+  const vorige=current; current=null; history.replaceState(null,"",location.pathname+location.search); document.title=TITEL;
+  renderAll(); renderErfgoed();
+  const b=[...document.querySelectorAll("#rows button[data-n]")].find(x=>x.dataset.n===vorige); if(b){b.scrollIntoView({block:"center"});b.focus({preventScroll:true})}
+}
+function renderAll(){renderFilters();renderMap();renderRows();renderDetail()}
 const provs=[...new Set(sel.map(g=>g.prov))].sort((a,b)=>a.localeCompare(b,"nl"));
 $("prov").innerHTML='<option value="">Alle provincies</option>'+provs.map(p=>`<option>${esc(p)}</option>`).join("");
 if(provs.length<2) $("prov").hidden=true;
 $("prov").onchange=e=>{prov=e.target.value;renderAll()};
+$("sorteer").onchange=e=>{sorteer=e.target.value;renderRows()};
 $("zoek").oninput=e=>{zoek=e.target.value.trim();renderFilters();renderMap();renderRows()};
 $("zoek").onkeydown=e=>{if(e.key==="Enter"){const r=rijen();if(r.length)pick(r[0].g.naam,true)}};
 $("alleenont").onchange=e=>{alleenOnt=e.target.checked;renderAll()};
 $("kopieer").onclick=async()=>{
   const b=$("kopieer"), t=csv();
   try{await navigator.clipboard.writeText(t);b.textContent="Gekopieerd"}
-  catch(err){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+t],{type:"text/csv"}));a.download="gezichten-omgevingsvisies.csv";a.click();b.textContent="Gedownload"}
-  setTimeout(()=>b.textContent="Kopieer overzicht als CSV",1800);
+  catch(err){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+t],{type:"text/csv"}));a.download="gezichten-omgevingsvisies.csv";a.click();b.textContent="Gedownload"}
+  setTimeout(()=>b.textContent="Kopieer als CSV",1800);
 };
+for(const [knop,dlg] of [["open-eigen","dlg-eigen"],["open-over","dlg-over"]]) $(knop).onclick=()=>$(dlg).showModal();
+document.querySelectorAll("dialog").forEach(d=>{
+  d.querySelector("[data-sluit]").onclick=()=>d.close();
+  d.addEventListener("click",e=>{if(e.target===d)d.close()});
+});
 $("verwerk").onclick=()=>verwerkLijst($("lijst").value);
 $("wis").onclick=()=>{eigen={};bewaar();$("lijst").value="";$("eigenmelding").textContent="Je invoer is gewist.";renderAll()};
 $("lijst").value=Object.entries(eigen).map(([n,e])=>[n,e.s,e.d].filter(Boolean).join(";")).join("\n");
 if(DATA.landelijk){
   const n=s=>sel.filter(g=>g.status===s).length;
-  $("landelijk").innerHTML=`${esc(DATA.landelijk.tekst)} <a href="${esc(veilig(DATA.landelijk.bron))}">Bron</a>. Deze pagina kijkt alleen naar de ${sel.length} gemeenten met een gezicht en telt daar ${n("recent")+n("eerder")} vastgesteld, ${n("procedure")} in procedure en ${n("geen")} zonder gevonden visie.`;
+  $("landelijk").innerHTML=`${esc(DATA.landelijk.tekst)} <a href="${esc(veilig(DATA.landelijk.bron))}">Bron: MER in cijfers</a>. Deze kaart kijkt alleen naar de ${sel.length} gemeenten met een gezicht en telt daar ${n("recent")+n("eerder")} vastgesteld, ${n("procedure")} in procedure en ${n("geen")} zonder gevonden visie.`;
 }
-const start=sel.find(g=>"#"+g.code===location.hash);
-if(start) current=start.naam;
-$("naarlijst").onclick=()=>{current=null;history.replaceState(null,"",location.pathname);renderAll();const r=document.querySelector("#rows tr");if(r)r.focus({preventScroll:true})};
-addEventListener("hashchange",()=>{const g=sel.find(x=>"#"+x.code===location.hash);if(g&&g.naam!==current)pick(g.naam,true)});
+const uitHash=()=>sel.find(x=>"#"+x.code===location.hash);
+addEventListener("hashchange",()=>{const g=uitHash();if(g&&g.naam!==current)pick(g.naam,true);else if(!g&&current)naarLijst()});
+const start=uitHash(); if(start){current=start.naam;document.title=`${start.naam}: omgevingsvisie en gezichten`}
 renderAll();
 laadKaart();
 </script>
