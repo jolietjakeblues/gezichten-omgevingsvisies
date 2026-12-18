@@ -261,7 +261,8 @@ dialog::backdrop{background:rgb(19 26 43/.55)}
         <li>In procedure: er is een ontwerp of een voorbereidende stap, zoals een notitie reikwijdte en detailniveau, van na de laatste vaststelling. Een stap van meer dan drie jaar oud zonder vervolg telt niet meer mee.</li>
         <li>Recent vastgesteld: de visie is vastgesteld na {{RECENT}}.</li>
         <li>Eerder vastgesteld: vaststelling daarvoor. Een oudere visie die alleen is overgezet naar het DSO houdt haar oude datum.</li>
-        <li>Een handmatig signaal met status gaat voor als het nieuwer is dan de laatste officiële stap, of als de bronnen niets opleveren.</li>
+        <li>Een wijziging, addendum of partiële herziening verandert de datum van de visie niet en sluit een traject voor een nieuwe visie niet af. De pagina meldt de wijziging wel.</li>
+        <li>Een handmatig signaal met status gaat voor als het nieuwer is dan de laatste officiële stap, of als de bronnen niets opleveren. Een lopende stap zonder datum telt ook.</li>
       </ul>
     </section>
     <section>
@@ -313,7 +314,7 @@ const SUB={procedure:"ontwerp of voorbereiding",recent:"laatste twee jaar",eerde
 const RDK="https://omgevingswet.overheid.nl/regels-op-de-kaart/documenten/";
 const RPV="https://www.ruimtelijkeplannen.nl/view?planidn=";
 const SOORT={ontwerp:"Ontwerp",voorbereiding:"Voorbereiding",vastgesteld:"Vastgesteld",onduidelijk:"Onduidelijk",geen:"Geen visie"};
-const BRON={bekendmaking:"de bekendmakingen",DSO:"het DSO","Ruimtelijke Plannen":"Ruimtelijke Plannen","handmatig signaal":"een handmatig signaal","eigen invoer":"je eigen invoer"};
+const BRON={bekendmaking:"de bekendmakingen",DSO:"het DSO","Ruimtelijke Plannen":"Ruimtelijke Plannen","handmatig signaal":"een handmatig signaal","handmatig nagegaan":"een handmatige controle","eigen invoer":"je eigen invoer"};
 const ORDER=["procedure","recent","eerder","geen"];
 const sel=DATA.g;
 const $=id=>document.getElementById(id);
@@ -437,6 +438,7 @@ async function renderDetail(){
   else if(g.status==="eerder") ctx="Er is geen lopend traject gevonden in de bekendmakingen of het DSO.";
   else ctx="Geen omgevingsvisie gevonden in de bekendmakingen, het DSO of Ruimtelijke Plannen. Mogelijk draagt de visie een andere naam of is ze nog niet in procedure.";
   if(e.last) ctx+=` Laatste stap volgens ${BRON[e.last.bron]||e.last.bron}: ${SOORT[e.last.s].toLowerCase()}${e.last.d?", "+dat(e.last.d):""}.`;
+  if(d.wijz&&!e.eigen) ctx+=` De visie is op ${dat(d.wijz)} gewijzigd of aangevuld; de datum van de visie zelf blijft staan.`;
   if(d.stil&&!e.eigen) ctx+=" Er is een ouder ontwerp of een oudere voorbereidende stap zonder zichtbaar vervolg; die telt niet meer als lopend.";
   const gz=d.gez.map(z=>`<li><b>${z.u?`<a href="${esc(z.u)}">${esc(z.n)}</a>`:esc(z.n)}</b> <button type="button" class="link" data-gz="${esc(z.nr)}">Toon op kaart</button><div class="sub">gezichtsnummer ${esc(z.nr)}, ${String(z.ha).replace(".",",")} ha${z.m?", ligt in meerdere gemeenten":""}</div><div class="erf" data-erf="${esc(z.nr)}"></div></li>`).join("");
   const tl=d.pubs.slice().reverse().map(p=>`<li><time datetime="${esc(p.d)}">${dat(p.d)}</time><div><span class="tag t-${p.s}">${SOORT[p.s]}${p.a?" *":""}</span><a href="${esc(p.u)}">${esc(p.t||"(zonder titel)")}</a></div></li>`);
