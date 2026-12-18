@@ -29,17 +29,24 @@ from pathlib import Path
 
 from pyproj import Transformer
 from shapely import wkt as shapely_wkt
+from shapely import STRtree
 from shapely import set_precision as shapely_set_precision
 from shapely.geometry import box, mapping, shape
 from shapely.ops import transform, unary_union
 
 # ---------------------------------------------------------------- instellingen
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from instellingen import CREATOR, EXTRA, LANDELIJK, OMGEVING, ONTWIKKELING, PROVINCIES, RECENT_JAREN  # noqa: E402
+from instellingen import (CREATOR, EXTRA, LANDELIJK, NIET_GEMEENTELIJK, OMGEVING, ONTWIKKELING,  # noqa: E402
+                          PROCEDURE_JAREN, PROVINCIES, RECENT_JAREN, SITE_URL, VOORBEREIDEND)
 
 PEILDATUM = date.today()
 
 SPARQL = "https://api.linkeddata.cultureelerfgoed.nl/datasets/rce/cho/sparql"
+# Elasticsearch-service bovenop de dataset erfgoed-sdo van de RCE (zie de demo elastic-erfgoed).
+ELASTIC = "https://api.linkeddata.cultureelerfgoed.nl/datasets/rce/erfgoed-sdo/services/Erfgoed-sdo-nl5/_search"
+ELASTIC_ID = "https://linkeddata.cultureelerfgoed.nl/cho-kennis/id/"
+ELASTIC_WKT = "http://www opengis net/ont/geosparql#asWKT"
+SDO = "https://schema org/"
 WFS = ("https://service.pdok.nl/kadaster/bestuurlijkegebieden/wfs/v1_0?service=WFS&version=2.0.0"
        "&request=GetFeature&typeName=bestuurlijkegebieden:Gemeentegebied"
        "&outputFormat=application/json&srsName=EPSG:4326")
@@ -139,6 +146,96 @@ SELECT ?g ?nr ?naam ?status ?wkt ?url WHERE {
     return list(rijen.values())
 
 
+# ---------------------------------------------------------------- erfgoed in de gezichten
+def haal_erfgoed(soort):
+    """Alle documenten van een soort (rijksmonument, werelderfgoed) uit de Elasticsearch-service, met search_after."""
+    velden = ["identifier", "name", "category", "additionalType", "address", "addressLocality", "sameAs"]
+    docs, na = [], None
+    while True:
+        body = {"size": 1000, "sort": [{"@id.keyword": "asc"}],
+                "query": {"prefix": {"@id.keyword": f"{ELASTIC_ID}{soort}/"}},
+                "_source": [ELASTIC_WKT] + [SDO + v for v in velden]}
+        if na:
+            body["search_after"] = na
+        hits = json.loads(http(ELASTIC, data=json.dumps(body).encode(),
+                               headers={"Content-Type": "application/json"}))["hits"]["hits"]
+        if not hits:
+            return docs
+        for h in hits:
+            bron = h["_source"]
+            doc = {}
+            for v in velden:
+                w = bron.get(SDO + v)
+                doc[v] = (w[0] if isinstance(w, list) and w else w) or ""
+            w = bron.get(ELASTIC_WKT) or []
+            doc["wkt"] = [w] if isinstance(w, str) else w
+            docs.append(doc)
+        na = hits[-1]["sort"]
+
+
+def erfgoedvorm(doc):
+    for tekst in doc["wkt"]:
+        m = re.match(r"^<([^>]*)>\s*(.*)$", tekst.strip(), re.S)
+        if m:
+            if not re.search(r"CRS84|EPSG/0/4326", m.group(1), re.I):
+                continue
+            tekst = m.group(2)
+        try:
+            v = shapely_wkt.loads(tekst)
+        except Exception:
+            continue
+        if not v.is_empty:
+            return v if v.is_valid else v.buffer(0)
+    return None
+
+
+def erfgoed_in_gezichten(gekozen):
+    """Per gezichtsnummer: rijksmonumenten (gebouwd), archeologische rijksmonumenten en werelderfgoed.
+
+    Zelfde regel als de erfgoeddemo: een monument ligt in het gezicht als een punt op zijn geometrie in het
+    vlak valt, of minstens een kwart van zijn vlak het gezicht overlapt, of het gezicht voor de helft in het
+    monument ligt. Werelderfgoed telt mee als het minstens 1% van het gezicht bedekt.
+    """
+    monumenten = cached("erfgoed_rijksmonument.json", lambda: haal_erfgoed("rijksmonument"))
+    werelden = cached("erfgoed_werelderfgoed.json", lambda: haal_erfgoed("werelderfgoed"))
+    vlakken = [g["vorm"] for g in gekozen]
+    boom = STRtree(vlakken)
+    uit = {g["nr"]: {"rm": [], "ar": [], "we": []} for g in gekozen}
+    for doc in monumenten:
+        v = erfgoedvorm(doc)
+        if v is None or not doc["identifier"]:
+            continue
+        punt = v.point_on_surface()
+        for i in boom.query(v, predicate="intersects"):
+            vlak = vlakken[i]
+            binnen = vlak.contains(punt)
+            if not binnen and v.area:
+                overlap = v.intersection(vlak).area
+                binnen = overlap >= 0.25 * v.area or overlap >= 0.5 * vlak.area
+            if binnen:
+                arch = doc["category"] == "archeologisch"
+                uit[gekozen[i]["nr"]]["ar" if arch else "rm"].append(dict(doc, vorm=v, punt=punt))
+    wereldvormen = []
+    for doc in werelden:
+        v = erfgoedvorm(doc)
+        if v is None:
+            continue
+        wereldvormen.append((doc, v))
+        for i in boom.query(v, predicate="intersects"):
+            deel = v.intersection(vlakken[i]).area / vlakken[i].area
+            if deel >= 0.01:
+                uit[gekozen[i]["nr"]]["we"].append({"nr": doc["identifier"], "n": doc["name"], "u": doc["sameAs"],
+                                                    "pct": round(deel * 100)})
+    for d in uit.values():
+        for k in ("rm", "ar"):
+            d[k].sort(key=lambda m: int(m["identifier"]) if m["identifier"].isdigit() else 0)
+    return uit, wereldvormen
+
+
+def erfgoedlabel(m):
+    return m["name"] or m["address"] or f"Rijksmonument {m['identifier']}"
+
+
 # ---------------------------------------------------------------- 2. gemeenten
 def haal_gemeenten():
     return json.loads(http(WFS))["features"]
@@ -179,7 +276,7 @@ def zoek_bekendmakingen(gemeente):
 
 def zoek_op_uitgever(uitgever):
     cql = ('c.product-area=="officielepublicaties" AND dt.title all "omgevingsvisie" '
-           'AND dt.creator=="%s"' % uitgever.replace('"', ""))
+           'AND w.organisatietype=="gemeente" AND dt.creator=="%s"' % uitgever.replace('"', ""))
     gevonden, start = [], 1
     while True:
         url = SRU + "?" + urllib.parse.urlencode({
@@ -475,6 +572,10 @@ def bepaal_status(pubs, dso, rp, recent_vanaf):
     lopend = [(p["datum"], p["soort"], "bekendmaking") for p in herkend if p["soort"] in ("ontwerp", "voorbereiding")]
     regelingen = dso["regelingen"] if dso else []
     lopend += [(o["bekend"], "ontwerp", "DSO") for o in (dso["ontwerpen"] if dso else [])]
+    # Een ontwerp of voorbereidende stap zonder vervolg telt na een paar jaar niet meer als lopend.
+    oud = PEILDATUM.replace(year=PEILDATUM.year - PROCEDURE_JAREN).isoformat()
+    verlopen = [l for l in lopend if l[0] < oud]
+    lopend = [l for l in lopend if l[0] >= oud]
     vast_rp = [p["datum"] for p in (rp or []) if "omgevingsvisie" in p["naam"].lower()
                and p["planstatus"] == "vastgesteld" and not p["historisch"]]
     if regelingen:
@@ -501,9 +602,26 @@ def bepaal_status(pubs, dso, rp, recent_vanaf):
         status = "recent" if vast >= recent_vanaf else "eerder"
         laatste = {"d": vast, "s": "vastgesteld", "bron": bron}
     else:
-        return "geen", None, None, False
+        return "geen", None, None, False, bool(verlopen)
     later = bool(pubs) and pubs[-1]["soort"] == "onduidelijk" and pubs[-1]["datum"] > laatste["d"]
-    return status, laatste, vast, later
+    stil = bool(verlopen) and max(verlopen)[0] > afgerond and status != "procedure"
+    return status, laatste, vast, later, stil
+
+
+def herzie(pubs):
+    """Correcties op de titel, toegepast bij elke run (ook op de cache).
+
+    Stukken over de visie van provincie of Rijk vallen af. Een vastgestelde startnotitie,
+    bouwstenennotitie of koersdocument is een voorbereidende stap en geen vaststelling.
+    """
+    uit = []
+    for p in pubs:
+        if NIET_GEMEENTELIJK.search(p["titel"]):
+            continue
+        if p["soort"] in ("vastgesteld", "onduidelijk") and VOORBEREIDEND.search(p["titel"]):
+            p = dict(p, soort="voorbereiding")
+        uit.append(p)
+    return uit
 
 
 def ontdubbel(pubs):
@@ -537,17 +655,63 @@ def lees_signalen():
 
 
 def pas_signalen_toe(status, laatste, vast, signalen, recent_vanaf):
-    """Een signaal met status en datum gaat voor als het nieuwer is dan de laatste stap."""
+    """Een signaal met status en datum gaat voor als het nieuwer is dan de laatste stap.
+
+    Is er in de bronnen niets gevonden, dan telt een signaal met status ook zonder datum.
+    """
     for sig in sorted(signalen, key=lambda x: x["datum"]):
-        if not sig["status"] or not sig["datum"] or (laatste and sig["datum"] <= laatste["d"]):
+        if not sig["status"]:
+            continue
+        if laatste and (not sig["datum"] or sig["datum"] <= laatste["d"]):
             continue
         laatste = {"d": sig["datum"], "s": sig["status"], "bron": "handmatig signaal"}
         if sig["status"] == "vastgesteld":
-            vast = sig["datum"]
-            status = "recent" if vast >= recent_vanaf else "eerder"
+            vast = sig["datum"] or None
+            status = "recent" if (vast or "") >= recent_vanaf else "eerder"
         else:
             status = "procedure"
     return status, laatste, vast
+
+
+def deelafbeelding(gemeenten, status, n_gezichten, n_gemeenten):
+    """Schrijft public/og.png (1200x630), de afbeelding die verschijnt als iemand de link deelt."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        print("   og.png overgeslagen: Pillow is niet geinstalleerd")
+        return
+    kleur = {"procedure": "#f2a007", "recent": "#109c8c", "eerder": "#7f93ae", "geen": "#c5ccd6"}
+    naar_rd = Transformer.from_crs(4326, 28992, always_xy=True).transform
+    b, h = 2400, 1260  # dubbel formaat, daarna verkleinen voor gladde randen
+    beeld = Image.new("RGB", (b, h), "#131a2b")
+    teken = ImageDraw.Draw(beeld)
+    schaal, x0, y0 = 322000 / (h - 120), 5000, 622000
+    def punt(lon, lat):
+        x, y = naar_rd(lon, lat)
+        return (b - 1120 + (x - x0) / schaal, 60 + (y0 - y) / schaal)
+    for f in gemeenten:
+        geo = f["geometry"]
+        delen = [geo["coordinates"]] if geo["type"] == "Polygon" else geo["coordinates"]
+        for deel in delen:
+            teken.polygon([punt(*c) for c in deel[0]], fill=kleur.get(status.get(f["properties"]["naam"]), "#27314a"),
+                          outline="#131a2b")
+    def letter(grootte, vet=True):
+        for naam in (("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf") if vet else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf")):
+            try:
+                return ImageFont.truetype(naam, grootte)
+            except OSError:
+                pass
+        return ImageFont.load_default()
+    teken.text((120, 300), "Gezichten en", font=letter(132), fill="#ffffff")
+    teken.text((120, 450), "omgevingsvisies", font=letter(132), fill="#ffffff")
+    teken.text((120, 650), f"{n_gezichten} rijksbeschermde gezichten", font=letter(60, False), fill="#c3cbdb")
+    teken.text((120, 730), f"in {n_gemeenten} gemeenten", font=letter(60, False), fill="#c3cbdb")
+    y = 900
+    for s, tekst in (("procedure", "In procedure"), ("recent", "Recent vastgesteld"), ("eerder", "Eerder vastgesteld")):
+        teken.rounded_rectangle((120, y, 164, y + 44), 10, fill=kleur[s])
+        teken.text((190, y - 6), tekst, font=letter(46, False), fill="#ffffff")
+        y += 76
+    beeld.resize((1200, 630), Image.LANCZOS).save(PUBLIC / "og.png", optimize=True)
 
 
 def schrijf_csv(bestand, rijen):
@@ -608,6 +772,38 @@ def main():
             "gezichtsnummer": g["nr"], "naam": g["naam"], "status": g["status"], "hectare": g["ha"],
             "gemeenten": g["gemeenten"], "uri": g["g"], "kennisbank": g.get("url")}})
 
+    print("   erfgoed in de gezichten")
+    erfgoed, wereldvormen = erfgoed_in_gezichten(gekozen)
+    kaart_wereld = [{"type": "Feature", "geometry": kaartvorm(transform(naar_rd, v), 15),
+                     "properties": {"nr": d["identifier"], "naam": d["name"]}} for d, v in wereldvormen]
+    rijen_erf, rijen_mon = [], []
+    for g in gekozen:
+        e = erfgoed[g["nr"]]
+        rijen_erf.append({"gezichtsnummer": g["nr"], "gezicht": g["naam"], "gemeenten": "; ".join(g["gemeenten"]),
+                          "rijksmonumenten_gebouwd": len(e["rm"]), "rijksmonumenten_archeologisch": len(e["ar"]),
+                          "werelderfgoed": "; ".join(w["n"] for w in e["we"])})
+        for m in e["ar"] + e["rm"]:
+            rijen_mon.append({"gezichtsnummer": g["nr"], "gezicht": g["naam"], "rijksmonumentnummer": m["identifier"],
+                              "naam": m["name"], "adres": m["address"], "plaats": m["addressLocality"],
+                              "type": m["additionalType"], "categorie": m["category"], "url": m["sameAs"]})
+    erfmap = DATA / "erfgoed"
+    erfmap.mkdir(parents=True, exist_ok=True)
+    for oud in erfmap.glob("*.json"):
+        oud.unlink()
+
+    def erfgoed_van(eigen):
+        """Compacte lijst voor de pagina: punt [lon, lat], nummer, label en type per monument."""
+        uit = {}
+        for g in eigen:
+            e = erfgoed[g["nr"]]
+            rm = [[round(m["punt"].x, 5), round(m["punt"].y, 5), m["identifier"], erfgoedlabel(m), m["additionalType"]]
+                  for m in e["rm"]]
+            ar = [{"p": [round(m["punt"].x, 5), round(m["punt"].y, 5)], "nr": m["identifier"], "l": erfgoedlabel(m),
+                   "t": m["additionalType"],
+                   "g": kaartvorm(transform(naar_rd, m["vorm"]), 2) if m["vorm"].area else None} for m in e["ar"]]
+            uit[g["nr"]] = {"rm": rm, "ar": ar, "we": e["we"]}
+        return uit
+
     docs = kies_documenten(dso) if dso else []
     haal_locaties = bool(docs) and bool(sleutel("DSO_API_KEY") or (CACHE / "dso_locaties").exists())
     if haal_locaties:
@@ -627,16 +823,16 @@ def main():
             continue
         rec = {"naam": naam, "prov": eig["ligtInProvincieNaam"], "code": eig["identificatie"]}
         kaart.append(rec)
-        lijst = ontdubbel(pubs[naam])
+        lijst = ontdubbel(herzie(pubs[naam]))
         eigen_dso = dso.get(naam) if dso else None
         eigen_rp = rp.get(naam, []) if rp else None
         eigen_sig = signalen.get(naam, [])
-        status, laatste, laatste_vast, later = bepaal_status(lijst, eigen_dso, eigen_rp, recent_vanaf)
+        status, laatste, laatste_vast, later, stil = bepaal_status(lijst, eigen_dso, eigen_rp, recent_vanaf)
         status, laatste, laatste_vast = pas_signalen_toe(status, laatste, laatste_vast, eigen_sig, recent_vanaf)
         eigen = sorted((g for g in gekozen if naam in g["gemeenten"]), key=lambda g: g["naam"])
 
         detail = {
-            "naam": naam, "lastvast": laatste_vast,
+            "naam": naam, "lastvast": laatste_vast, "stil": stil,
             "gez": [{"n": g["naam"], "nr": g["nr"], "ha": g["ha"], "u": g.get("url"), "m": len(g["gemeenten"]) > 1}
                     for g in eigen],
             "pubs": [{"d": p["datum"], "t": " ".join(p["titel"].split()), "s": p["soort"],
@@ -696,8 +892,10 @@ def main():
                                  "url": f"https://www.ruimtelijkeplannen.nl/view?planidn={p['id']}"})
         (detailmap / f"{rec['code']}.json").write_text(
             json.dumps(detail, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        (erfmap / f"{rec['code']}.json").write_text(
+            json.dumps({"gez": erfgoed_van(eigen)}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
-        rec.update(status=status, last=laatste, later=later, o=ontwikkel, sig=len(eigen_sig),
+        rec.update(status=status, last=laatste, later=later, stil=stil, o=ontwikkel, sig=len(eigen_sig),
                    gez=[g["naam"] for g in eigen])
         rijen_gem.append({"gemeente": naam, "provincie": rec["prov"], "gemeentecode": rec["code"],
                           "aantal_gezichten": len(eigen), "gezichten": "; ".join(g["naam"] for g in eigen),
@@ -710,7 +908,8 @@ def main():
                           "structuurvisies_ruimtelijke_plannen": len(eigen_rp) if eigen_rp is not None else "",
                           "ontwikkelgebieden_bij_gezicht": ontwikkel,
                           "handmatige_signalen": len(eigen_sig),
-                          "latere_bekendmaking_onduidelijk": "ja" if later else "nee"})
+                          "latere_bekendmaking_onduidelijk": "ja" if later else "nee",
+                          "oude_procedurestap_zonder_vervolg": "ja" if stil else "nee"})
 
     print("5. uitvoer")
     (DATA / "gezichten.geojson").write_text(
@@ -718,21 +917,31 @@ def main():
     for bestand, rijen in (("gemeenten.csv", rijen_gem), ("bekendmakingen.csv", rijen_pub),
                            ("omgevingsvisies_dso.csv", rijen_dso), ("structuurvisies_ruimtelijke_plannen.csv", rijen_rp),
                            ("visies_dso_annotaties.csv", rijen_ann), ("visiegebieden_bij_gezichten.csv", rijen_geb),
-                           ("handmatige_signalen.csv", rijen_sig)):
+                           ("handmatige_signalen.csv", rijen_sig), ("erfgoed_in_gezichten.csv", rijen_erf),
+                           ("rijksmonumenten_in_gezichten.csv", rijen_mon)):
         schrijf_csv(bestand, rijen)
     (DATA / "kaart").mkdir(exist_ok=True)
-    for bestand, lijst in (("gemeenten.geojson", kaart_gemeenten), ("gezichten.geojson", kaart_gezichten)):
+    for bestand, lijst in (("gemeenten.geojson", kaart_gemeenten), ("gezichten.geojson", kaart_gezichten),
+                          ("werelderfgoed.geojson", kaart_wereld)):
         (DATA / "kaart" / bestand).write_text(json.dumps(
             {"type": "FeatureCollection", "features": lijst}, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8")
     pagina = {"peildatum": PEILDATUM.isoformat(), "recent": recent_vanaf, "g": kaart, "landelijk": LANDELIJK}
-    gebied = "Nederland" if not PROVINCIES else " en ".join(PROVINCIES)
+    gebied = "heel Nederland" if not PROVINCIES else " en ".join(PROVINCIES)
     html = (Path(__file__).parent / "template.html").read_text(encoding="utf-8")
     html = (html.replace("/*DATA*/", json.dumps(pagina, ensure_ascii=False, separators=(",", ":")))
                 .replace("{{PEILDATUM}}", voluit(PEILDATUM)).replace("{{RECENT}}", voluit(recent))
-                .replace("{{GEBIED}}", gebied).replace("{{N_GEMEENTEN}}", str(len(namen)))
+                .replace("{{GEBIED}}", gebied).replace("{{SITE_URL}}", SITE_URL).replace("{{N_GEMEENTEN}}", str(len(namen)))
                 .replace("{{N_GEZICHTEN}}", str(len(gekozen))).replace("{{N_TOTAAL}}", str(len(gezichten))))
     (PUBLIC / "index.html").write_text(html, encoding="utf-8")
+    (PUBLIC / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}sitemap.xml\n", encoding="utf-8")
+    (PUBLIC / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"  <url><loc>{SITE_URL}</loc><lastmod>{PEILDATUM.isoformat()}</lastmod></url>\n</urlset>\n", encoding="utf-8")
+    pad = "/" + SITE_URL.split("/", 3)[3]
+    (PUBLIC / "404.html").write_text((ROOT / "scripts" / "404.html").read_text(encoding="utf-8").replace("{{PAD}}", pad),
+                                     encoding="utf-8")
+    deelafbeelding(kaart_gemeenten, {r["naam"]: r["status"] for r in kaart}, len(gekozen), len(namen))
 
     telling = {}
     for r in rijen_gem:
