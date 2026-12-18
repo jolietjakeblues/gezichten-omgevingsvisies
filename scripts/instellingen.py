@@ -20,9 +20,30 @@ NIET_GEMEENTELIJK = re.compile(
     r"drenthe|frysl[aâ]n|friesland|zeeland|noord-brabant|noord-holland|zuid-holland|flevoland|nh ?2050)\b", re.I)
 
 # Tussenproducten. Een 'vastgestelde' startnotitie is een voorbereidende stap.
+# Titels die op een wijziging of aanvulling van een bestaande visie wijzen, niet op de visie als geheel.
+# Zo'n vaststelling verandert de datum van de visie niet en sluit een traject voor een nieuwe visie niet af.
+DEELWIJZIGING = re.compile(
+    r"addend|parti[eë]le|partieel|wijziging|gewijzigde (ontwerp-?)?omgevingsvisie|deelherziening"
+    r"|thematische (aanvulling|herziening)", re.I)
+
 VOORBEREIDEND = re.compile(
     r"bouwsten|startnotitie|startdocument|koersdocument|koersnotitie|kaderstellend|plan van aanpak|"
-    r"publieksparticipatie|participatie(plan|traject)", re.I)
+    r"publieksparticipatie|participatie(plan|traject)|aankondiging opstellen|kennisgeving milieueffectrapport", re.I)
+
+# Een programma bij de visie (uitvoeringsprogramma, uitvoeringsagenda) is niet de visie zelf.
+GEEN_VISIE = re.compile(r"\bprogramma\b|uitvoeringsprogramma|uitvoeringsagenda", re.I)
+
+# Vaststelling die de bronnen verkeerd of niet geven, met de hand nagegaan (zie README).
+CORRECTIE_VASTSTELLING = {
+    # Technisch overgezet naar het DSO op 1 januari 2026; de raad stelde de visie in december 2020 vast (dag onbekend).
+    "Westerwolde": "2020-12-31",
+    # Raadsbesluit van 22 oktober 2024, pas op 28 juli 2025 gepubliceerd.
+    "Molenlanden": "2024-10-22",
+    # Visie Geldrop-Mierlo 2044 is de omgevingsvisie en vervangt die van 2023 (titel zonder 'omgevingsvisie').
+    "Geldrop-Mierlo": "2025-03-11",
+    # Raadsbesluit van 24 mei 2022; de bekendmaking van 2024 is een tekstuele actualisatie zonder inhoudelijke wijziging.
+    "Vlieland": "2022-05-24",
+}
 
 # Meters rond een gezicht waarbinnen een gebied uit de visie meetelt.
 OMGEVING = 500

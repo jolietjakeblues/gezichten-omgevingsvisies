@@ -19,10 +19,10 @@ DSO, de oudere structuurvisies en de gebieden uit de visie die bij een gezicht l
 
 | Status | Gemeenten |
 |---|---|
-| In procedure | 28 |
-| Recent vastgesteld (laatste twee jaar) | 66 |
+| In procedure | 38 |
+| Recent vastgesteld (laatste twee jaar) | 62 |
 | Eerder vastgesteld | 87 |
-| Geen visie gevonden | 8 |
+| Geen visie gevonden | 2 |
 
 Van de 189 gemeenten hebben er 86 een omgevingsvisie in het DSO. Er staan 74
 ontwerp-omgevingsvisies in het DSO en 438 structuurvisies in Ruimtelijke Plannen.
@@ -32,8 +32,8 @@ daarvan hangt een deel van de tekst aan een eigen gebied. In totaal liggen 1.293
 gebieden uit een visie op of binnen 500 m van een gezicht. Daarvan hebben er 259 een
 ontwikkelterm in de naam of groep, verdeeld over 74 gezichten in 35 gemeenten.
 
-Overijssel en Gelderland, waar de vraag vandaan kwam: 35 gemeenten, waarvan 4 in
-procedure (Aalten, Deventer, Nijmegen, Zwolle), 14 recent vastgesteld, 16 eerder
+Overijssel en Gelderland, waar de vraag vandaan kwam: 35 gemeenten, waarvan 5 in
+procedure (Aalten, Deventer, Ermelo, Nijmegen, Zwolle), 14 recent vastgesteld, 15 eerder
 vastgesteld en 1 zonder gevonden visie (Doesburg).
 
 ## Mappen
@@ -205,6 +205,21 @@ De status van de gemeente volgt uit de drie bronnen samen:
   dan de laatste stap uit de bronnen. Leveren de bronnen niets op, dan telt een
   signaal met status ook zonder datum.
 
+Een wijziging, addendum of partiële herziening (`DEELWIJZIGING`) verandert de datum
+van de visie niet en sluit een traject voor een nieuwe visie niet af. Het script
+herkent zo'n stuk aan de titel, of aan het ontwerp dat eraan voorafging. De datum van
+de laatste wijziging staat in `gemeenten.csv` (`laatste_wijziging_of_aanvulling`) en in
+de pagina. Zo blijft Leeuwarden in procedure voor de nieuwe visie, ook al zijn er in
+2026 twee addenda op de oude vastgesteld.
+
+Een programma bij de visie, zoals een uitvoeringsprogramma (`GEEN_VISIE`), telt niet
+als visie. Waar de bronnen de vaststelling verkeerd geven, staat de juiste datum in
+`CORRECTIE_VASTSTELLING` in `scripts/instellingen.py`, met de reden erbij. Dat geldt nu
+voor Westerwolde (visie uit 2020, eind 2025 technisch overgezet naar het DSO),
+Molenlanden (raadsbesluit negen maanden voor de publicatie), Geldrop-Mierlo (de
+Visie Geldrop-Mierlo 2044 is ook de omgevingsvisie) en Vlieland (visie uit 2022, in
+2024 alleen tekstueel geactualiseerd).
+
 Drie filters houden ruis buiten de status:
 
 - Alleen publicaties van gemeenten tellen. Zo raken Groningen en Utrecht niet
@@ -269,27 +284,28 @@ Let op:
   bron, zoals Dinkelland, telt de DSO-datum terwijl de visie ouder kan zijn.
 - Gebieden zijn er alleen voor visies en ontwerpen in het DSO. Voor de 103
   gemeenten zonder visie in het DSO ontbreken ze, tenzij er een ontwerp is.
-- De landelijke uitkomst is op 18 december 2026 nagelopen op de opvallende gevallen:
-  de gemeenten zonder gevonden visie, de gemeenten in procedure en de verschillen met
-  de lijst van Ruben. De overige gemeenten zijn niet stuk voor stuk gecontroleerd.
-  Overijssel en Gelderland zijn wel vergeleken met een handmatig gecontroleerde run.
-- De signalen die bij het nalopen zijn toegevoegd komen uit zoekresultaten. De bron
-  zelf is niet gelezen, dus ze staan op `gecontroleerd = nee`.
-- Acht gemeenten hebben geen gevonden visie: Baarn, Brunssum, Cranendonck, Doesburg,
-  Harlingen, Schiermonnikoog, Schouwen-Duiveland en Texel. Bij de meeste staat een
-  signaal met wat er wel bekend is.
-- Gemeenten gebruiken de groepen bij gebieden verschillend. Arnhem zet
-  bijvoorbeeld beleidsthema's in de groep bedrijventerrein. Het oranje merk is
-  daardoor bij sommige gemeenten ruim.
-- De 500 meter is een vaste afstand en geen schootsveld of zichtlijn.
-- Een visie zonder het woord omgevingsvisie in de titel wordt gemist. Epe is om
-  die reden met de hand toegevoegd (`EXTRA` in `scripts/instellingen.py`).
-- Stappen zonder bekendmaking, zoals participatie of bespreking in de raad, zijn
-  alleen zichtbaar als er een handmatig signaal voor is.
-- De tekst van de visies is niet gelezen. De pagina toont welk gebied bij een gezicht
-  ligt, niet wat de visie daar wil en of dat de kernkwaliteiten raakt.
-- Een gezicht telt mee bij een gemeente als minstens 2% van het oppervlak erin ligt.
-  Twee gezichten liggen daardoor in twee gemeenten.
+- Alle signalen in `invoer/handmatige_signalen.csv` zijn op 18 december 2026 bij de
+  bron gecontroleerd: de pagina van de gemeente, het raadsinformatiesysteem of de
+  bekendmaking is geopend en gelezen. Bij Bloemendaal kon de datum van het raadsbesluit
+  niet worden bevestigd (de raadssite blokkeert automatisch lezen).
+- Op 18 december 2026 is elke gemeente buiten Overijssel en Gelderland met een
+  vastgestelde visie afzonderlijk nagelopen: bekendmakingen, de pagina van de gemeente
+  en waar vindbaar het coalitieakkoord 2026-2030. Bij ruim acht op de tien klopte de
+  uitkomst. De afwijkingen zijn verwerkt: een wijziging, deelvisie of programma die
+  als de visie telde, een technische overzetting naar het DSO die als nieuwe
+  vaststelling telde, en trajecten die alleen op de gemeentesite staan (Zeist,
+  Stichtse Vecht).
+- De datum van vaststelling is de datum van publicatie of inwerkingtreding, niet die
+  van het raadsbesluit. Rond de grens van twee jaar scheelt dat: Maassluis, Teylingen
+  en Amstelveen staan op recent, terwijl het raadsbesluit net voor 18 december 2024
+  viel.
+- Een voornemen zonder officiële stap, zoals een actualisatie in een coalitieakkoord,
+  is uit de bronnen niet af te leiden. Waar het bij het nalopen is gevonden, staat het
+  als signaal zonder status bij de gemeente. Niet elk coalitieakkoord was te vinden of
+  te openen, dus de lijst is niet volledig.
+- Een visie zonder het woord omgevingsvisie in de titel wordt gemist (zoals in
+  Geldrop-Mierlo en De Wolden).
+- Twee gemeenten hebben geen omgevingsvisie en geen lopend traject: Doesburg en Brunssum.
 
 ## Uitbreiden
 

@@ -36,7 +36,7 @@ from shapely.ops import transform, unary_union
 
 # ---------------------------------------------------------------- instellingen
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from instellingen import (CREATOR, EXTRA, LANDELIJK, NIET_GEMEENTELIJK, OMGEVING, ONTWIKKELING,  # noqa: E402
+from instellingen import (CORRECTIE_VASTSTELLING, CREATOR, DEELWIJZIGING, EXTRA, GEEN_VISIE, LANDELIJK, NIET_GEMEENTELIJK, OMGEVING, ONTWIKKELING,  # noqa: E402
                           PROCEDURE_JAREN, PROVINCIES, RECENT_JAREN, SITE_URL, VOORBEREIDEND)
 
 PEILDATUM = date.today()
@@ -568,10 +568,13 @@ def bepaal_status(pubs, dso, rp, recent_vanaf):
     van na de laatste vaststelling of wijziging.
     """
     herkend = [p for p in pubs if p["soort"] != "onduidelijk"]
-    vast_pub = max((p["datum"] for p in herkend if p["soort"] == "vastgesteld"), default=None)
-    lopend = [(p["datum"], p["soort"], "bekendmaking") for p in herkend if p["soort"] in ("ontwerp", "voorbereiding")]
+    vast_pub = max((p["datum"] for p in herkend if p["soort"] == "vastgesteld" and not p.get("deel")), default=None)
+    vast_deel = max((p["datum"] for p in herkend if p["soort"] == "vastgesteld" and p.get("deel")), default="")
+    lopend = [(p["datum"], p["soort"], "bekendmaking", bool(p.get("deel")))
+              for p in herkend if p["soort"] in ("ontwerp", "voorbereiding")]
     regelingen = dso["regelingen"] if dso else []
-    lopend += [(o["bekend"], "ontwerp", "DSO") for o in (dso["ontwerpen"] if dso else [])]
+    # Een ontwerp in het DSO vervalt bij elke latere vaststelling of wijziging (aan de titel is het verschil niet te zien).
+    lopend += [(o["bekend"], "ontwerp", "DSO", True) for o in (dso["ontwerpen"] if dso else [])]
     # Een ontwerp of voorbereidende stap zonder vervolg telt na een paar jaar niet meer als lopend.
     oud = PEILDATUM.replace(year=PEILDATUM.year - PROCEDURE_JAREN).isoformat()
     verlopen = [l for l in lopend if l[0] < oud]
@@ -581,31 +584,37 @@ def bepaal_status(pubs, dso, rp, recent_vanaf):
     if regelingen:
         vast, bron = max(r["sinds"] for r in regelingen), "DSO"
         afgerond = max([vast_pub or ""] + [r["gewijzigd"] or r["sinds"] for r in regelingen])
-        ouder = [(p["datum"], "bekendmaking") for p in herkend if p["soort"] == "vastgesteld"]
+        heel = max([vast_pub or ""] + [r["sinds"] for r in regelingen])
+        ouder = [(p["datum"], "bekendmaking") for p in herkend if p["soort"] == "vastgesteld" and not p.get("deel")]
         ouder += [(d, "Ruimtelijke Plannen") for d in vast_rp]
         # Een bekendmaking vlak voor de DSO-datum is de publicatie van dezelfde visie.
         grens = (date.fromisoformat(vast) - timedelta(days=30)).isoformat()
-        ouder = [o for o in ouder if o[0] < grens and not any(o[0] < l[0] <= vast for l in lopend)]
+        ouder = [o for o in ouder if o[0] < grens and not any(o[0] < l[0] <= vast for l in lopend + verlopen)]
         if ouder:
             vast, bron = max(ouder)
     elif vast_pub:
         vast, bron, afgerond = vast_pub, "bekendmaking", vast_pub
+        heel = afgerond
     elif vast_rp:
         vast, bron, afgerond = max(vast_rp), "Ruimtelijke Plannen", max(vast_rp)
+        heel = afgerond
     else:
-        vast, bron, afgerond = None, None, ""
-    laatste_lopend = max(lopend, default=None)
-    if laatste_lopend and laatste_lopend[0] > afgerond:
+        vast, bron, afgerond, heel = None, None, "", ""
+    # Een wijziging of aanvulling sluit alleen haar eigen ontwerp af, niet het traject voor een nieuwe visie.
+    afgerond = max(afgerond, vast_deel)
+    laatste_lopend = max((l for l in lopend if l[0] > (afgerond if l[3] else heel)), default=None)
+    wijz = vast_deel if vast and vast_deel > vast else None
+    if laatste_lopend:
         status = "procedure"
         laatste = {"d": laatste_lopend[0], "s": laatste_lopend[1], "bron": laatste_lopend[2]}
     elif vast:
         status = "recent" if vast >= recent_vanaf else "eerder"
         laatste = {"d": vast, "s": "vastgesteld", "bron": bron}
     else:
-        return "geen", None, None, False, bool(verlopen)
+        return "geen", None, None, False, bool(verlopen), None
     later = bool(pubs) and pubs[-1]["soort"] == "onduidelijk" and pubs[-1]["datum"] > laatste["d"]
     stil = bool(verlopen) and max(verlopen)[0] > afgerond and status != "procedure"
-    return status, laatste, vast, later, stil
+    return status, laatste, vast, later, stil, wijz
 
 
 def herzie(pubs):
@@ -616,11 +625,29 @@ def herzie(pubs):
     """
     uit = []
     for p in pubs:
-        if NIET_GEMEENTELIJK.search(p["titel"]):
+        if NIET_GEMEENTELIJK.search(p["titel"]) or GEEN_VISIE.search(p["titel"]):
             continue
         if p["soort"] in ("vastgesteld", "onduidelijk") and VOORBEREIDEND.search(p["titel"]):
             p = dict(p, soort="voorbereiding")
         uit.append(p)
+    # Wijziging of aanvulling van een bestaande visie: herkend aan de titel, of (bij een vaststelling
+    # met een algemene titel) aan het ontwerp dat eraan voorafging.
+    uit.sort(key=lambda p: p["datum"])
+    # Andersom geldt het ook: het ontwerp met een algemene titel dat aan een wijziging voorafging, hoort erbij.
+    ontwerp_deel, open_ontwerpen = None, []
+    for n, p in enumerate(uit):
+        deel = bool(DEELWIJZIGING.search(p["titel"]))
+        if p["soort"] == "ontwerp":
+            ontwerp_deel = deel
+            open_ontwerpen.append(n)
+        elif p["soort"] == "vastgesteld":
+            if deel:
+                for m in open_ontwerpen:
+                    uit[m] = dict(uit[m], deel=True)
+            deel = deel or bool(ontwerp_deel)
+            ontwerp_deel, open_ontwerpen = None, []
+        if deel:
+            uit[n] = dict(p, deel=True)
     return uit
 
 
@@ -662,7 +689,8 @@ def pas_signalen_toe(status, laatste, vast, signalen, recent_vanaf):
     for sig in sorted(signalen, key=lambda x: x["datum"]):
         if not sig["status"]:
             continue
-        if laatste and (not sig["datum"] or sig["datum"] <= laatste["d"]):
+        # Zonder datum telt alleen een lopende stap (voorbereiding of ontwerp), geen vaststelling.
+        if laatste and (sig["datum"] <= laatste["d"] if sig["datum"] else sig["status"] == "vastgesteld"):
             continue
         laatste = {"d": sig["datum"], "s": sig["status"], "bron": "handmatig signaal"}
         if sig["status"] == "vastgesteld":
@@ -827,12 +855,16 @@ def main():
         eigen_dso = dso.get(naam) if dso else None
         eigen_rp = rp.get(naam, []) if rp else None
         eigen_sig = signalen.get(naam, [])
-        status, laatste, laatste_vast, later, stil = bepaal_status(lijst, eigen_dso, eigen_rp, recent_vanaf)
+        status, laatste, laatste_vast, later, stil, gewijzigd = bepaal_status(lijst, eigen_dso, eigen_rp, recent_vanaf)
+        if naam in CORRECTIE_VASTSTELLING and status in ("recent", "eerder"):
+            laatste_vast = CORRECTIE_VASTSTELLING[naam]
+            status = "recent" if laatste_vast >= recent_vanaf else "eerder"
+            laatste = {"d": laatste_vast, "s": "vastgesteld", "bron": "handmatig nagegaan"}
         status, laatste, laatste_vast = pas_signalen_toe(status, laatste, laatste_vast, eigen_sig, recent_vanaf)
         eigen = sorted((g for g in gekozen if naam in g["gemeenten"]), key=lambda g: g["naam"])
 
         detail = {
-            "naam": naam, "lastvast": laatste_vast, "stil": stil,
+            "naam": naam, "lastvast": laatste_vast, "stil": stil, "wijz": gewijzigd,
             "gez": [{"n": g["naam"], "nr": g["nr"], "ha": g["ha"], "u": g.get("url"), "m": len(g["gemeenten"]) > 1}
                     for g in eigen],
             "pubs": [{"d": p["datum"], "t": " ".join(p["titel"].split()), "s": p["soort"],
@@ -903,6 +935,7 @@ def main():
                           "datum_laatste_stap": laatste["d"] if laatste else "",
                           "bron_laatste_stap": laatste["bron"] if laatste else "",
                           "datum_vaststelling": laatste_vast or "",
+                          "laatste_wijziging_of_aanvulling": gewijzigd or "",
                           "visie_in_dso": ("ja" if eigen_dso["regelingen"] else "nee") if eigen_dso else "onbekend",
                           "ontwerpen_in_dso": len(eigen_dso["ontwerpen"]) if eigen_dso else "",
                           "structuurvisies_ruimtelijke_plannen": len(eigen_rp) if eigen_rp is not None else "",
